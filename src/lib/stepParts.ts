@@ -1,37 +1,26 @@
-// Splits each step into text, ingredient mentions (with the amount from the
-// ingredient list) and cooking times that can start a timer. Steps like
-// "mix all the remaining ingredients together" also get the list they mean.
+// Works out which ingredients each step uses, and splits the step text so its
+// cooking times can start a timer. Steps like "mix all the remaining
+// ingredients together" get the ingredients they mean.
 
 import { findDurations } from './durations'
 import { parseIngredient } from './ingredients'
 
-export type StepPart =
-  | { kind: 'text'; text: string }
-  | { kind: 'ingredient'; text: string; amount: string | null }
-  | { kind: 'timer'; text: string; seconds: number }
+export type StepPart = { kind: 'text'; text: string } | { kind: 'timer'; text: string; seconds: number }
 
 export interface AnnotatedStep {
   parts: StepPart[]
-  uses: string[] // ingredient lines for an "all together" step
+  ingredients: string[] // lines from the ingredient list, in list order
 }
 
-const FRACTION = '½⅓⅔¼¾⅛'
-const QTY = String.raw`(?:\d+(?:\.\d+)?[${FRACTION}]?|[${FRACTION}])`
-const UNIT = String.raw`(?:g|kg|ml|l|tsp|tbsp|cloves?|tins?|cans?|packs?|packets?|bunch(?:es)?|handfuls?|pinch(?:es)?|slices?|sprigs?|jars?|blocks?|sticks?|thumbs?|heads?)`
-const AMOUNT = new RegExp(
-  String.raw`^(?:\d+\s*x\s*\d+(?:g|ml)\s+${UNIT}|${QTY}(?:\s*(?:-|–|to)\s*${QTY})?(?:\s*${UNIT}(?![a-z]))?)`,
-  'i',
-)
-
-// The amount at the start of an ingredient line, as written: "4-5 cloves", "100g", "2".
-export function amountText(line: string): string | null {
-  return line.trim().match(AMOUNT)?.[0] ?? null
-}
+// "2 red peppers, deseeded and chopped" -> "2 red peppers"
+export const shortIngredient = (line: string) => line.split(/\s*[,(]/)[0].trim()
 
 // Last words too generic to stand for an ingredient on their own ("pepper" could be black or red).
 const GENERIC = new Set(['pepper', 'powder', 'flake', 'seed', 'juice', 'zest', 'paste', 'sauce', 'leaf', 'leaves', 'cheese', 'sugar', 'milk', 'choice', 'taste', 'or', 'and'])
 // "peanut butter" isn't peanuts and "garlic powder" isn't garlic. "Lime juice" and "miso paste" are still the lime and the miso.
 const FOLLOWED_BY_TYPE = /^\s+(?:powder|oil|sauce|vinegar|flakes?|seeds?|salt|pur[ée]e|stock|milk|butter|cream|granules)\b/i
+// "lime juice": the match covers the whole phrase, so "lemon juice" the ingredient can win over "lemon".
+const PART_OF = /^\s+(?:juice|zest)\b/i
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -65,71 +54,63 @@ function namePatterns(names: string[]): Map<string, number[]> {
   return out
 }
 
-const NUMBER_BEFORE = new RegExp(String.raw`(?:[\d${FRACTION}]|\b(?:one|two|three|four|five|six|half|quarter)\b)[^\d${FRACTION}]{0,3}(?:\s*\S+){0,3}\s*$`, 'i')
-// "lime juice": the amount goes after the whole phrase.
-const PART_OF = /^\s+(?:juice|zest)\b/i
 const REMAINING = /\b(?:remaining|rest of the|other)\s+ingredients\b/i
 const ALL = /\b(?:all|the)\s+(?:of\s+)?(?:the\s+)?ingredients\b|\b(?:everything|all)\s+together\b|\b(?:mix|combine|stir|toss|blend|whisk)\s+everything\b|\b(?:mix|combine|stir|toss|blend|whisk)\b[^.]*\btogether\b/i
 // "Whisk all the dressing ingredients": which lines those are isn't written down, so no list.
 const PART_OF_RECIPE = /\b(?:dressing|sauce|marinade|topping|glaze|pesto|chimichurri|batter|crumble|filling|drizzle)\b/i
 
-interface Match { start: number; end: number; named: number; part: StepPart; lines?: number[] }
+interface Match { start: number; end: number; named: number; timer?: number; lines?: number[] }
 
 export function annotateSteps(ingredients: string[], steps: string[]): AnnotatedStep[] {
   const names = ingredients.map(l => parseIngredient(l).name)
-  const amounts = ingredients.map(amountText)
   const patterns = [...namePatterns(names)].map(([name, lines]) => ({ re: nameRegex(name), lines }))
   const mentioned = new Set<number>()
   let pool: number[] = [] // used since the last "together" step
 
   return steps.map(step => {
-    const found: Match[] = []
-    for (const d of findDurations(step)) {
-      found.push({ start: d.start, end: d.end, named: 0, part: { kind: 'timer', text: step.slice(d.start, d.end), seconds: d.min } })
-    }
+    const found: Match[] = findDurations(step).map(d => ({ start: d.start, end: d.end, named: 0, timer: d.min }))
     for (const { re, lines } of patterns) {
       for (const m of step.matchAll(re)) {
         let end = m.index! + m[0].length
         if (FOLLOWED_BY_TYPE.test(step.slice(end))) continue
         end += step.slice(end).match(PART_OF)?.[0].length ?? 0
-        found.push({ start: m.index!, end, named: m[0].length, part: { kind: 'ingredient', text: step.slice(m.index!, end), amount: null }, lines })
+        found.push({ start: m.index!, end, named: m[0].length, lines })
       }
     }
-    // Earliest first, then the longest; on a tie, the name that matched more of it ("lemon juice" over "lemon" + juice).
+    // Earliest first, then the longest; on a tie, the name that matched more of it.
     found.sort((a, b) => a.start - b.start || b.end - a.end || b.named - a.named)
+
+    // Ingredient names stay as plain text; only timers split the step.
     const parts: StepPart[] = []
-    let at = 0
-    let named = 0
+    const here = new Set<number>()
+    let at = 0 // end of the last match taken, so overlapping matches are skipped
+    let written = 0 // end of the text already in parts
     for (const f of found) {
       if (f.start < at) continue
-      if (f.start > at) parts.push({ kind: 'text', text: step.slice(at, f.start) })
-      if (f.lines) {
-        named++
-        const line = f.lines.find(i => !mentioned.has(i))
-        if (line !== undefined) {
-          mentioned.add(line)
-          pool.push(line)
-          const statesAmount = NUMBER_BEFORE.test(step.slice(Math.max(0, f.start - 30), f.start))
-          parts.push({ kind: 'ingredient', text: f.part.text, amount: statesAmount ? null : amounts[line] })
-        } else {
-          parts.push({ kind: 'ingredient', text: f.part.text, amount: null })
-        }
-      } else {
-        parts.push(f.part)
-      }
       at = f.end
+      if (f.lines) {
+        // Repeated lines ("½ tsp cumin" twice) are used up in order; after that, the last one again.
+        const line = f.lines.find(i => !mentioned.has(i)) ?? f.lines[f.lines.length - 1]
+        if (!mentioned.has(line)) pool.push(line)
+        mentioned.add(line)
+        here.add(line)
+        continue
+      }
+      if (f.start > written) parts.push({ kind: 'text', text: step.slice(written, f.start) })
+      parts.push({ kind: 'timer', text: step.slice(f.start, f.end), seconds: f.timer! })
+      written = f.end
     }
-    if (at < step.length) parts.push({ kind: 'text', text: step.slice(at) })
+    if (written < step.length) parts.push({ kind: 'text', text: step.slice(written) })
 
-    let uses: number[] = []
-    if (named || PART_OF_RECIPE.test(step)) {
-      // Named its own ingredients, or means part of the recipe: nothing to list.
-    } else if (REMAINING.test(step)) uses = ingredients.map((_, i) => i).filter(i => !mentioned.has(i))
-    else if (ALL.test(step)) uses = pool.length ? [...pool] : ingredients.map((_, i) => i)
-    if (uses.length) {
-      uses.forEach(i => mentioned.add(i))
-      pool = []
+    if (!here.size && !PART_OF_RECIPE.test(step)) {
+      let uses: number[] = []
+      if (REMAINING.test(step)) uses = ingredients.map((_, i) => i).filter(i => !mentioned.has(i))
+      else if (ALL.test(step)) uses = pool.length ? [...pool] : ingredients.map((_, i) => i)
+      if (uses.length) {
+        uses.forEach(i => { mentioned.add(i); here.add(i) })
+        pool = []
+      }
     }
-    return { parts, uses: uses.sort((a, b) => a - b).map(i => ingredients[i]) }
+    return { parts, ingredients: [...here].sort((a, b) => a - b).map(i => ingredients[i]) }
   })
 }

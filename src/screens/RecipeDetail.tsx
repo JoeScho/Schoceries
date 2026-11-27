@@ -11,7 +11,7 @@ import { CATEGORY_BY_ID, categorise } from '../lib/categories'
 import { parseIngredient } from '../lib/ingredients'
 import { isStaple } from '../lib/list'
 import { classifyIngredient, currentMonth, scoreLabel, scoreRecipe, STATUS_LABEL } from '../lib/seasons'
-import { annotateSteps, type AnnotatedStep } from '../lib/stepParts'
+import { annotateSteps, shortIngredient, type AnnotatedStep } from '../lib/stepParts'
 import { formatMinutes } from '../lib/time'
 import { startTimer } from '../lib/timers'
 import { useWakeLock } from '../lib/wakeLock'
@@ -173,7 +173,7 @@ export function RecipeDetail({
                 whileTap={{ scale: 0.98 }}
               >
                 <span className="num" style={{ background: STEP_COLOURS[i % STEP_COLOURS.length] }}>{done.has(i) ? '✓' : i + 1}</span>
-                <span className="body"><StepBody step={annotated[i]} fallback={s} timerLabel={`${recipe.title} · step ${i + 1}`} /></span>
+                <span className="body"><StepBody step={annotated[i]} fallback={s} timerLabel={`${recipe.title} · step ${i + 1}`} household={household} /></span>
               </motion.li>
             ))}
             {recipe.steps.length > 0 && <p className="subtle" style={{ textAlign: 'center', fontSize: 14 }}>Tap a step to tick it off, or a ⏱ time to start a timer.</p>}
@@ -206,16 +206,22 @@ export function RecipeDetail({
   )
 }
 
-// A step with each ingredient's amount beside its first mention, and times you can tap to start a timer.
-function StepBody({ step, fallback, timerLabel }: { step: AnnotatedStep | undefined; fallback: string; timerLabel: string }) {
+// A step with the ingredients it uses along the top, and times you can tap to start a timer.
+function StepBody({ step, fallback, timerLabel, household }: { step: AnnotatedStep | undefined; fallback: string; timerLabel: string; household: Household }) {
   if (!step) return <>{fallback}</>
   return (
     <>
+      {step.ingredients.length > 0 && (
+        <span className="step-ings">
+          {step.ingredients.map(line => {
+            const cat = CATEGORY_BY_ID[categorise(parseIngredient(line).name, household.categoryOverrides)]
+            return <span key={line} style={{ '--cat': cat.color } as CSSProperties}>{shortIngredient(line)}</span>
+          })}
+        </span>
+      )}
       {step.parts.map((p, i) =>
         p.kind === 'text' ? (
           <span key={i}>{p.text}</span>
-        ) : p.kind === 'ingredient' ? (
-          <span key={i}>{p.text}{p.amount && <span className="step-amt">{p.amount}</span>}</span>
         ) : (
           <button
             key={i}
@@ -226,11 +232,6 @@ function StepBody({ step, fallback, timerLabel }: { step: AnnotatedStep | undefi
             ⏱ {p.text}
           </button>
         ),
-      )}
-      {step.uses.length > 0 && (
-        <span className="step-uses">
-          {step.uses.map(u => <span key={u}>{u}</span>)}
-        </span>
       )}
     </>
   )

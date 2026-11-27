@@ -260,10 +260,9 @@ label.field > span { display: block; font-weight: var(--w-strong); font-size: 14
 .steps .num { width: 34px; height: 34px; border-radius: 50%; color: var(--on-color); font-family: var(--font-head); font-weight: var(--w-head); display: grid; place-items: center; flex-shrink: 0; }
 .steps li.done { opacity: 0.45; }
 .steps li.done .body { text-decoration: line-through; }
-.step-amt { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font-weight: var(--w-strong); font-size: 0.85em; line-height: 1.6; white-space: nowrap; }
+.step-ings { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.step-ings > span { font-size: 12px; font-weight: var(--w-strong); color: var(--on-color); padding: 2px 9px; border-radius: var(--pill); }
 .step-timer { display: inline-block; padding: 0 8px; border-radius: var(--pill); background: var(--accent); color: var(--bg); font: inherit; font-weight: var(--w-strong); line-height: 1.6; white-space: nowrap; }
-.step-uses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.step-uses span { font-size: 13px; padding: 2px 9px; border-radius: var(--pill); background: var(--accent-soft); color: var(--ink); }
 .timer-tray { position: fixed; right: 12px; bottom: calc(var(--nav-h) + var(--safe-b) + 84px); z-index: 30; display: grid; justify-items: end; gap: 8px; pointer-events: none; max-width: calc(100% - 24px); }
 .timer-pill { display: flex; align-items: center; background: var(--nav-bg); color: var(--nav-ink); border-radius: var(--pill); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); pointer-events: auto; max-width: 100%; }
 .timer-pill.done { background: var(--accent); color: var(--bg); }
@@ -429,7 +428,7 @@ label.field > span { display: block; font-weight: var(--w-strong); font-size: 14
 .celebration-card p { font-weight: var(--w-strong); margin: 8px 0 14px; }
 .celebration-emoji { font-size: 96px; display: inline-block; }
 
-:is(.cat-head, .cat-option, .ing-list .dot) { background: color-mix(in oklab, var(--cat) var(--cat-keep), var(--cat-tone)); }
+:is(.cat-head, .cat-option, .ing-list .dot, .step-ings > span) { background: color-mix(in oklab, var(--cat) var(--cat-keep), var(--cat-tone)); }
 .chip.ok { background: var(--ok); color: var(--on-color); box-shadow: 0 3px 0 var(--ok-edge); }
 .card.invite { background: var(--invite-bg); color: var(--highlight-ink); }
 .card.promo { background: var(--promo-bg); }
@@ -512,7 +511,7 @@ label.field > span { display: block; font-weight: var(--w-strong); font-size: 14
   .btn { padding: 15px 22px; }
   .btn.small { padding: 10px 16px; font-size: 11px; }
   .btn.ghost { border-color: var(--ink); background: none; }
-  .card-label { text-transform: uppercase; letter-spacing: 0.1em; font-size: 9.5px; border-radius: 1px; }
+  :is(.card-label, .step-ings > span) { text-transform: uppercase; letter-spacing: 0.1em; font-size: 9.5px; border-radius: 1px; }
   .recipe-card .title, .week-card .body .t { font-size: 20px; line-height: 1.15; }
   .day-head { font-size: 22px; font-style: italic; }
   .cat-head { color: var(--ink); font-size: 24px; font-style: italic; }
