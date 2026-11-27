@@ -43,7 +43,14 @@ export function RecipeEditor({
     }
   }
 
+  // Every recipe needs a label so it shows under a tab. Households without labels can't pick one.
+  const needsLabel = labels.length > 0 && !chosen.some(l => labels.includes(l))
+
   const save = async () => {
+    if (needsLabel) {
+      setError('Pick at least one label.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -99,7 +106,7 @@ export function RecipeEditor({
       </label>
       {labels.length > 0 && (
         <div className="field">
-          <span style={{ display: 'block', fontWeight: 'var(--w-strong)', fontSize: 14, margin: '0 0 8px 4px', color: 'var(--ink-soft)' }}>Labels</span>
+          <span style={{ display: 'block', fontWeight: 'var(--w-strong)', fontSize: 14, margin: '0 0 8px 4px', color: 'var(--ink-soft)' }}>Labels · pick at least one</span>
           <div className="label-picker">
             {labels.map(l => {
               const on = chosen.includes(l)
@@ -111,7 +118,7 @@ export function RecipeEditor({
                   style={on ? { background: labelColour(labels, l) } : undefined}
                   animate={{ scale: on ? [1, 1.12, 1] : 1 }}
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => setChosen(c => (on ? c.filter(x => x !== l) : [...c, l]))}
+                  onClick={() => { setChosen(c => (on ? c.filter(x => x !== l) : [...c, l])); setError(null) }}
                 >
                   {on ? '✓ ' : ''}{l}
                 </motion.button>

@@ -278,7 +278,8 @@ function sentenceCase(line: string): string {
   let first = /^\p{L}/u.test(line)
   return line.replace(/\p{L}[\p{L}'’-]*/gu, w => {
     if (first) { first = false; return w }
-    return /^\p{Lu}\p{Ll}*(?:['’-]\p{L}+)*$/u.test(w) && !isProper(w) ? w.toLowerCase() : w
+    // A lone "I" stays a capital.
+    return /^\p{Lu}\p{Ll}+(?:['’-]\p{L}+)*$/u.test(w) && !isProper(w) ? w.toLowerCase() : w
   })
 }
 

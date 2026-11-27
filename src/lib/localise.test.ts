@@ -146,6 +146,7 @@ describe('tidying ingredients', () => {
     // Capitals and typos
     ['2 Teaspoons Soy Sauce', '2 tsp soy sauce'],
     ['1 Small Red Onion (finely sliced)', '1 small red onion (finely sliced)'],
+    ['380g Cooked Rice (cooled - I use jasmine)', '380g cooked rice (cooled - I use jasmine)'],
     ['3 Garlic Cloves (crushed or 1/2 teaspoon garlic powder)', '3 garlic cloves (crushed or ½ tsp garlic powder)'],
     ['50g Freshly Grated Parmesan Cheese', '50g freshly grated Parmesan cheese'],
     ['2 tsp italian herbs', '2 tsp Italian herbs'],
