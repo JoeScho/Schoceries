@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isStaple, itemKey, keepItem, manualQtyForTotal, mealsOnShop, nextContributions, qtyStep, recipeContributions, totalQty } from './list'
+import {
+  isStaple, itemKey, keepItem, manualQtyForTotal, mealsOnShop, nextContributions, qtyStep, recipeContributions, regularsOnList, totalQty, typedItemKey,
+} from './list'
 
 describe('recipeContributions', () => {
   it('scales to portions and converts to base units', () => {
@@ -18,6 +20,23 @@ describe('recipeContributions', () => {
 
   it('treats a missing servings count as already matching the portions', () => {
     expect(recipeContributions(['3 eggs'], null, 4)[0].qty).toBe(3)
+  })
+})
+
+describe('regulars', () => {
+  it('puts a typed item on the same line with or without an amount', () => {
+    expect(typedItemKey('2 bananas')).toBe(itemKey('banana', null))
+    expect(typedItemKey('Bananas')).toBe(itemKey('banana', null))
+    expect(typedItemKey('1l orange juice')).toBe(itemKey('orange juice', 'ml'))
+  })
+
+  it('finds regulars already waiting on the list, ignoring ticked ones', () => {
+    const items = [
+      { id: itemKey('banana', null), checked: false },
+      { id: itemKey('milk', 'ml'), checked: true },
+    ]
+    expect(regularsOnList(['Bananas', '2l milk', 'Bread'], items)).toEqual(new Set(['Bananas']))
+    expect(regularsOnList(['Bananas'], null)).toEqual(new Set())
   })
 })
 

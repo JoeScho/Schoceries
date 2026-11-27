@@ -6,7 +6,7 @@ import {
 import { db } from '../firebase'
 import { categorise } from '../lib/categories'
 import { parseIngredient, toBase } from '../lib/ingredients'
-import { itemKey, keepItem, manualQtyForTotal, nextContributions, recipeContributions } from '../lib/list'
+import { keepItem, manualQtyForTotal, nextContributions, recipeContributions, typedItemKey } from '../lib/list'
 import { cookedDay } from '../lib/week'
 import type { Household, PlanEntry, Recipe, ShopItem } from '../types'
 
@@ -147,7 +147,7 @@ export async function addManualItem(household: Household, text: string) {
   const p = parseIngredient(text)
   if (!p.name) return
   const base = p.qty === null ? { qty: null, unit: p.unit } : toBase(p.qty, p.unit)
-  const ref = doc(itemsCol(household.id), itemKey(p.name, base.unit))
+  const ref = doc(itemsCol(household.id), typedItemKey(text)!)
   await runTransaction(db, async tx => {
     const snap = await tx.get(ref)
     if (snap.exists()) {

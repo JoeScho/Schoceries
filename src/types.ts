@@ -7,6 +7,7 @@ export interface Household {
   ownerEmail: string
   memberEmails: string[]
   staples: string[]
+  regulars: string[] // bought every week, e.g. "bananas"
   categoryOverrides: Record<string, string>
   recipeLabels: string[]
 }

@@ -2,11 +2,14 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTheme } from '../lib/theme'
 import { DrawnTick } from './Confetti'
-import { Emoji, EmojiGlyph } from './Emoji'
+import { EmojiGlyph } from './Emoji'
 
 const RING_COLOURS = ['var(--sun)', 'var(--pink)', 'var(--sky)', 'var(--mint)']
 
-export function Celebration({ show, onDone }: { show: boolean; onDone: () => void }) {
+// The full-screen "done" moment, for finishing the shop or cooking every step.
+export function Celebration({
+  show, onDone, title = 'Shop done', message = 'Every item ticked off. Time to cook.', emoji = '🧺',
+}: { show: boolean; onDone: () => void; title?: string; message?: string; emoji?: string }) {
   const quiet = useTheme().celebration === 'flourish'
   useEffect(() => {
     if (!show) return
@@ -37,10 +40,10 @@ export function Celebration({ show, onDone }: { show: boolean; onDone: () => voi
           >
             <DrawnTick size={96} />
             <motion.h1 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9, duration: 0.8 }}>
-              Shop done
+              {title}
             </motion.h1>
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2, duration: 0.8 }}>
-              Every item ticked off. Time to cook.
+              {message}
             </motion.p>
             <motion.span className="subtle" style={{ fontSize: 13 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2 }}>
               Tap anywhere to close
@@ -81,13 +84,13 @@ export function Celebration({ show, onDone }: { show: boolean; onDone: () => voi
               animate={{ y: [0, -28, 0, -14, 0], rotate: [0, -12, 10, -6, 0] }}
               transition={{ duration: 1.2, delay: 0.3, repeat: 2, repeatDelay: 0.3 }}
             >
-              <EmojiGlyph>🧺</EmojiGlyph>
+              <EmojiGlyph>{emoji}</EmojiGlyph>
             </motion.span>
             <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-              Shop done!
+              {title}!
             </motion.h1>
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }}>
-              Every item ticked off. Time to cook&nbsp;<Emoji>🍳</Emoji>
+              {message}
             </motion.p>
             <motion.span className="subtle" style={{ fontSize: 13 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
               Tap anywhere to close

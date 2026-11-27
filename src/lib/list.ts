@@ -73,6 +73,20 @@ export function keepItem(item: ItemQuantities): boolean {
 // A meal belongs to the current shop while at least one of its ingredients is still
 // on the list and unticked. Once everything for it is bought or cleared it drops off
 // the Shop page (it stays planned on the Week page), and unticking brings it back.
+// The list line a typed item goes on: "2 bananas" and "bananas" share one.
+export function typedItemKey(text: string): string | null {
+  const p = parseIngredient(text)
+  if (!p.name) return null
+  const unit = p.qty === null ? p.unit : toBase(p.qty, p.unit).unit
+  return itemKey(p.name, unit)
+}
+
+// Regulars that are already on the list waiting to be bought, so they start unticked.
+export function regularsOnList(regulars: string[], items: { id: string; checked: boolean }[] | null): Set<string> {
+  const toBuy = new Set((items ?? []).filter(i => !i.checked).map(i => i.id))
+  return new Set(regulars.filter(r => toBuy.has(typedItemKey(r) ?? '')))
+}
+
 export function mealsOnShop<M extends { itemIds: string[] }>(meals: M[], items: { id: string; checked: boolean }[] | null): M[] {
   const toBuy = new Set((items ?? []).filter(i => !i.checked).map(i => i.id))
   return meals.filter(m => m.itemIds.some(id => toBuy.has(id)))

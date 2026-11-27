@@ -15,6 +15,7 @@ Built with React, Vite and Firebase (Google sign-in, Firestore, one Cloud Functi
 - **Merging**: `src/lib/list.ts` turns each ingredient into a name + base unit (g, ml, tsp…). Lines with the same name and unit are added together. Each meal's share is stored separately on the item, so removing a meal takes its quantities back off. Changing an item's quantity on the list stores the difference as a manual amount.
 - **Categories**: keyword rules in `src/lib/categories.ts`, with anything unknown going to Misc. Moving an item to another aisle remembers that choice for the household.
 - **Week**: recipes added to the shop become meals on the Week tab, shown Monday to Sunday. New meals wait in the To plan tray until you drag them onto a day (a day can hold several, or none). A meal stays planned until it's ticked as cooked; uncooked meals from a finished week drop back into the tray. Earlier weeks are kept as a read-only history of what was cooked. Starting a new shop clears the list but keeps the meals.
+- **Regulars**: the household's weekly regulars (bananas, milk) open from the Shop tab all ticked, apart from anything already on the list. Untick what you don't need and add the rest.
 - **Staples**: the household's staples list starts those ingredients unticked when adding a recipe to the shop.
 - **Sharing**: everything lives under a household document. Adding someone's Google email in Settings (the cog, top right) gives them access when they sign in.
 

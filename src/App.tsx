@@ -147,6 +147,7 @@ function SignedIn({ user, household }: { user: User; household: Household }) {
                 toast(`👩‍🍳 ${recipe.title} cooked`)
                 back()
               }}
+              onAllStepsDone={() => { if (planEntry) void setCooked(household.id, planEntry, true, toISODate(new Date())) }}
               onToggleStaple={toggleStaple}
             />
           ) : recipes ? (

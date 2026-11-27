@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Celebration } from '../components/Celebration'
+import { useConfetti } from '../components/Confetti'
 import { Emoji } from '../components/Emoji'
 import { labelColour } from '../components/LabelTabs'
 import { RecipeImage } from '../components/RecipeImage'
@@ -18,7 +20,7 @@ import type { Household, PlanEntry, Recipe } from '../types'
 const STEP_COLOURS = ['var(--coral)', 'var(--grape)', 'var(--sky)', 'var(--mint)', 'var(--orange)', 'var(--pink)']
 
 export function RecipeDetail({
-  recipe, household, planEntry, onShop, fromWeek, onBack, onEdit, onDelete, onAddToShop, onRemoveFromShop, onCooked, onToggleStaple,
+  recipe, household, planEntry, onShop, fromWeek, onBack, onEdit, onDelete, onAddToShop, onRemoveFromShop, onCooked, onAllStepsDone, onToggleStaple,
 }: {
   recipe: Recipe
   household: Household
@@ -31,6 +33,7 @@ export function RecipeDetail({
   onAddToShop: () => void
   onRemoveFromShop: () => void
   onCooked: () => void
+  onAllStepsDone: () => void // ticks the meal off on the week, if it's planned
   onToggleStaple: (name: string, staple: boolean) => void
 }) {
   const [tab, setTab] = useState<'ingredients' | 'steps'>('ingredients')
@@ -39,6 +42,32 @@ export function RecipeDetail({
   const [month] = useState(currentMonth)
   const score = scoreRecipe(recipe.ingredients, month)
   const annotated = useMemo(() => annotateSteps(recipe.ingredients, recipe.steps), [recipe.ingredients, recipe.steps])
+  // In-season ingredients get their own heading; the rest keep their order below.
+  const ingredientGroups = useMemo(() => {
+    const rows = recipe.ingredients.map((text, i) => ({ text, i, season: classifyIngredient(text, month) }))
+    const fresh = rows.filter(r => r.season?.status === 'in-season')
+    if (!fresh.length) return [{ heading: null, rows }]
+    return [
+      { heading: 'In season now', rows: fresh },
+      { heading: 'Everything else', rows: rows.filter(r => r.season?.status !== 'in-season') },
+    ].filter(g => g.rows.length)
+  }, [recipe.ingredients, month])
+
+  // Ticking the last step celebrates once, after its own tick has played.
+  const confetti = useConfetti()
+  const [cooked, setCooked] = useState<string | null>(null)
+  const allDone = recipe.steps.length > 0 && done.size === recipe.steps.length
+  const wasAllDone = useRef(allDone)
+  const cookedTimer = useRef<number>(undefined)
+  useEffect(() => {
+    if (allDone && !wasAllDone.current) {
+      const message = planEntry ? 'Every step done, and it’s ticked off on the week.' : 'Every step done. Enjoy!'
+      cookedTimer.current = window.setTimeout(() => { setCooked(message); confetti() }, 500)
+      onAllStepsDone()
+    }
+    wasAllDone.current = allDone
+  }, [allDone, planEntry, confetti, onAllStepsDone])
+  useEffect(() => () => window.clearTimeout(cookedTimer.current), [])
   // Screen stays on while following the steps, so it doesn't lock mid-recipe.
   useWakeLock(tab === 'steps')
   const inShop = !!planEntry && onShop
@@ -104,27 +133,31 @@ export function RecipeDetail({
                 <span className="subtle">{scoreLabel(score)}</span>
               </li>
             )}
-            {recipe.ingredients.map((text, i) => {
-              const p = parseIngredient(text)
-              const staple = isStaple(p.name, household.staples)
-              const cat = CATEGORY_BY_ID[categorise(p.name, household.categoryOverrides)]
-              const season = classifyIngredient(text, month)
-              return (
-                <motion.li key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.025 }}>
-                  <span className="dot" style={{ '--cat': cat.color } as CSSProperties} />
-                  <span className="txt">{text}</span>
-                  {season && <span className={`season-tag ${season.status}`}>{STATUS_LABEL[season.status]}</span>}
-                  <button
-                    className="staple-tag"
-                    style={staple ? undefined : { background: 'transparent', color: 'var(--ink-soft)', border: '2px dashed var(--line)' }}
-                    onClick={() => onToggleStaple(p.name, !staple)}
-                    title={staple ? 'Cupboard staple: left off the shop by default' : 'Mark as cupboard staple'}
-                  >
-                    {staple ? '★ Staple' : '☆ Staple'}
-                  </button>
-                </motion.li>
-              )
-            })}
+            {ingredientGroups.map(group => (
+              <Fragment key={group.heading ?? 'all'}>
+                {group.heading && <li className="ing-heading">{group.heading}</li>}
+                {group.rows.map(({ text, i, season }) => {
+                  const p = parseIngredient(text)
+                  const staple = isStaple(p.name, household.staples)
+                  const cat = CATEGORY_BY_ID[categorise(p.name, household.categoryOverrides)]
+                  return (
+                    <motion.li key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.025 }}>
+                      <span className="dot" style={{ '--cat': cat.color } as CSSProperties} />
+                      <span className="txt">{text}</span>
+                      {season && season.status !== 'in-season' && <span className={`season-tag ${season.status}`}>{STATUS_LABEL[season.status]}</span>}
+                      <button
+                        className="staple-tag"
+                        style={staple ? undefined : { background: 'transparent', color: 'var(--ink-soft)', border: '2px dashed var(--line)' }}
+                        onClick={() => onToggleStaple(p.name, !staple)}
+                        title={staple ? 'Cupboard staple: left off the shop by default' : 'Mark as cupboard staple'}
+                      >
+                        {staple ? '★ Staple' : '☆ Staple'}
+                      </button>
+                    </motion.li>
+                  )
+                })}
+              </Fragment>
+            ))}
           </motion.ul>
         ) : (
           <motion.ol key="steps" className="steps" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
@@ -154,6 +187,8 @@ export function RecipeDetail({
           {inShop && <button className="btn small ghost danger" onClick={onRemoveFromShop}>Remove from shop</button>}
         </div>
       )}
+
+      <Celebration show={!!cooked} onDone={() => setCooked(null)} title="Cooked" message={cooked ?? ''} emoji="🍽️" />
 
       <div style={{ height: 80 }} />
       <div className="sticky-cta">

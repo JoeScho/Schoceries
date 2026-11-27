@@ -21,6 +21,7 @@ import { pixelEmojiUrl } from '../lib/pixelEmoji'
 import { useTheme } from '../lib/theme'
 import type { Household, PlanEntry, Recipe, ShopItem } from '../types'
 import { Loading } from './Recipes'
+import { RegularsSheet } from './RegularsSheet'
 
 export function Shop({
   household, items, plan, recipes, onOpenRecipe, onSettings, settingsAlert,
@@ -36,6 +37,7 @@ export function Shop({
   const toast = useToast()
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<ShopItem | null>(null)
+  const [regulars, setRegulars] = useState(false)
   const recipeById = useMemo(() => new Map((recipes ?? []).map(r => [r.id, r])), [recipes])
   const confetti = useConfetti()
   const [celebrating, setCelebrating] = useState(false)
@@ -46,18 +48,21 @@ export function Shop({
 
   // Celebrate the moment the last item gets ticked, not when opening a list that's already done.
   const wasComplete = useRef<boolean | null>(null)
+  const celebrationTimers = useRef<number[]>([])
   useEffect(() => {
     if (!items) return
     const complete = items.length > 0 && items.every(i => i.checked)
     if (complete && wasComplete.current === false) {
-      setCelebrating(true)
-      confetti()
-      const t = window.setTimeout(confetti, 700)
-      wasComplete.current = complete
-      return () => window.clearTimeout(t)
+      // Lets the last item's tick play before the whole-shop celebration covers it. Not cancelled when
+      // the list updates again (the server confirming the tick), only when leaving the screen.
+      celebrationTimers.current.push(
+        window.setTimeout(() => { setCelebrating(true); confetti() }, 650),
+        window.setTimeout(confetti, 1350),
+      )
     }
     wasComplete.current = complete
   }, [items, confetti])
+  useEffect(() => () => celebrationTimers.current.forEach(window.clearTimeout), [])
 
   const groups = useMemo(() => {
     if (!items) return []
@@ -130,8 +135,11 @@ export function Shop({
         <FieldTools value={text} onChange={setText}>
           <input placeholder="Add an item, e.g. 2 lemons" value={text} onChange={e => setText(e.target.value)} enterKeyHint="done" />
         </FieldTools>
-        <motion.button className="btn mint" type="submit" whileTap={{ scale: 0.9 }} aria-label="Add">＋</motion.button>
+        <motion.button className="btn mint" type="submit" disabled={!text.trim()} whileTap={text.trim() ? { scale: 0.9 } : undefined} aria-label="Add">＋</motion.button>
       </form>
+      <button className="btn small ghost regulars-btn" onClick={() => setRegulars(true)}>
+        <Emoji>🔁</Emoji> Weekly regulars{household.regulars.length > 0 ? ` (${household.regulars.length})` : ''}
+      </button>
 
       {total === 0 ? (
         <motion.div className="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -197,6 +205,7 @@ export function Shop({
       )}
 
       <Celebration show={celebrating} onDone={endCelebration} />
+      <RegularsSheet open={regulars} onClose={() => setRegulars(false)} household={household} items={items} />
 
       <Sheet open={!!editing} onClose={() => setEditing(null)}>
         {editing && (

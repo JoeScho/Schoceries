@@ -78,6 +78,7 @@ export function useHousehold(user: User | null | undefined) {
           ownerEmail: d.ownerEmail,
           memberEmails: d.memberEmails ?? [],
           staples: d.staples ?? [],
+          regulars: d.regulars ?? [],
           categoryOverrides: d.categoryOverrides ?? {},
           // Households created before labels existed get the defaults.
           recipeLabels: d.recipeLabels ?? DEFAULT_LABELS,
@@ -114,6 +115,8 @@ export const removeMember = (h: Household, email: string) => updateDoc(hRef(h.id
 export const renameHousehold = (h: Household, name: string) => updateDoc(hRef(h.id), { name })
 export const addStaple = (h: Household, name: string) => updateDoc(hRef(h.id), { staples: arrayUnion(name.trim().toLowerCase()) })
 export const removeStaple = (h: Household, name: string) => updateDoc(hRef(h.id), { staples: arrayRemove(name) })
+export const addRegular = (h: Household, text: string) => updateDoc(hRef(h.id), { regulars: arrayUnion(text.trim()) })
+export const removeRegular = (h: Household, text: string) => updateDoc(hRef(h.id), { regulars: arrayRemove(text) })
 export const setCategoryOverride = (h: Household, name: string, category: string) =>
   updateDoc(hRef(h.id), new FieldPath('categoryOverrides', name), category)
 

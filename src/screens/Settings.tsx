@@ -28,6 +28,7 @@ export function Settings({
   const [staple, setStaple] = useState('')
   const [name, setName] = useState(household.name)
   const [tidying, setTidying] = useState(false)
+  const [staplesOpen, setStaplesOpen] = useState(false)
   const isOwner = household.ownerUid === user.uid
   const me = (user.email ?? '').toLowerCase()
 
@@ -157,22 +158,37 @@ export function Settings({
       </div>
 
       <div className="card section">
-        <h3 style={{ marginBottom: 6 }}><Emoji>⭐</Emoji> Cupboard staples</h3>
-        <p className="subtle" style={{ marginTop: 0 }}>These start unticked when you add a recipe to the shop. You can still tick them if you've run out.</p>
-        <form className="add-item" onSubmit={e => { e.preventDefault(); addStapleItem() }}>
-          <input placeholder="e.g. soy sauce" value={staple} onChange={e => setStaple(e.target.value)} />
-          <button className="btn small mint" type="submit">Add</button>
-        </form>
-        <div className="staple-chips">
-          <AnimatePresence>
-            {[...household.staples].sort().map(s => (
-              <motion.span key={s} className="staple-chip" layout initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>
-                {s}
-                <button aria-label={`Remove ${s}`} onClick={() => removeStaple(household, s)}>✕</button>
-              </motion.span>
-            ))}
-          </AnimatePresence>
-        </div>
+        <button className="section-toggle" onClick={() => setStaplesOpen(o => !o)} aria-expanded={staplesOpen}>
+          <h3><Emoji>⭐</Emoji> Cupboard staples <span className="subtle" style={{ fontSize: 14 }}>({household.staples.length})</span></h3>
+          <motion.span className="chevron" animate={{ rotate: staplesOpen ? 180 : 0 }} aria-hidden>▾</motion.span>
+        </button>
+        <AnimatePresence initial={false}>
+          {staplesOpen && (
+            <motion.div
+              key="staples"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              style={{ overflow: 'hidden' }}
+            >
+              <p className="subtle" style={{ marginTop: 6 }}>These start unticked when you add a recipe to the shop. You can still tick them if you've run out.</p>
+              <form className="add-item" onSubmit={e => { e.preventDefault(); addStapleItem() }}>
+                <input placeholder="e.g. soy sauce" value={staple} onChange={e => setStaple(e.target.value)} />
+                <button className="btn small mint" type="submit" disabled={!staple.trim()}>Add</button>
+              </form>
+              <div className="staple-chips">
+                <AnimatePresence>
+                  {[...household.staples].sort().map(s => (
+                    <motion.span key={s} className="staple-chip" layout initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>
+                      {s}
+                      <button aria-label={`Remove ${s}`} onClick={() => removeStaple(household, s)}>✕</button>
+                    </motion.span>
+                  ))}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="card section">
