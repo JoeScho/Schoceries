@@ -199,7 +199,7 @@ function SignedIn({ user, household }: { user: User; household: Household }) {
           />
         )}
 
-        {route.name === 'settings' && <Settings key="settings" user={user} household={household} invites={invites} onBack={back} />}
+        {route.name === 'settings' && <Settings key="settings" user={user} household={household} invites={invites} recipes={recipes} onBack={back} />}
       </AnimatePresence>
 
       {route.name !== 'edit' && route.name !== 'settings' && <BottomNav tab={tab} shopCount={unchecked} weekCount={plan.filter(p => !p.cooked).length} onChange={t => t !== route.name && go({ name: t })} />}

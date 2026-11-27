@@ -95,7 +95,7 @@ function britishNames(text: string): string {
 // --- Units -------------------------------------------------------------------
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875 }
-const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+(?:\.\d+)?)`
+const NUM = String.raw`(?:\d+\s+[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\s+\d+\/\d+|\d+\/\d+|\d*[½⅓⅔¼¾⅛⅜⅝⅞]|\d+(?:\.\d+)?)`
 const AMOUNT = String.raw`${NUM}(?:\s*(?:-|–|to)\s*${NUM})?`
 // \b doesn't work before "½", so an amount just mustn't follow a digit, letter or slash.
 const LEAD = String.raw`(?<![\w.\/])`
@@ -104,6 +104,8 @@ function readNum(s: string): number {
   const t = s.trim()
   const mixed = t.match(/^(\d+)\s+(\d+)\/(\d+)$/)
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])
+  const spaced = t.match(/^(\d+)\s+([½⅓⅔¼¾⅛⅜⅝⅞])$/)
+  if (spaced) return Number(spaced[1]) + FRACTIONS[spaced[2]]
   const frac = t.match(/^(\d+)\/(\d+)$/)
   if (frac) return Number(frac[1]) / Number(frac[2])
   const uni = t.match(/^(\d*)([½⅓⅔¼¾⅛⅜⅝⅞])$/)
@@ -118,6 +120,18 @@ function readAmount(s: string): number[] {
 // Grams in one US cup, for things a UK cook would weigh. Liquids and anything else go to ml.
 const LIQUID = /water|milk|stock|cream|oil|juice|wine|vinegar|sauce|yoghurt|yogurt|syrup|honey/i
 const CUP_GRAMS: [RegExp, number][] = [
+  [/spring onions?/i, 100],
+  [/\bpeas\b|sweetcorn|\bcorn\b/i, 140],
+  [/berries/i, 150],
+  [/orzo|couscous/i, 180],
+  [/edamame/i, 150],
+  [/feta/i, 150],
+  [/cottage cheese|ricotta/i, 225],
+  [/broccoli|cauliflower/i, 90],
+  [/kale/i, 65],
+  [/spinach|rocket|watercress|lettuce/i, 30],
+  [/parsley|basil|mint|dill|herbs/i, 30],
+  [/onions?|shallots?/i, 160],
   [/icing sugar|powdered sugar/i, 120],
   [/brown sugar/i, 220],
   [/sugar/i, 200],
@@ -203,6 +217,97 @@ function metricUnits(text: string): string {
   })
 }
 
+// A cup of something you'd weigh, already converted to millilitres, becomes grams.
+const ML_LINE = new RegExp(String.raw`^(${AMOUNT})\s*(ml|l)\s+(.+)$`, 'i')
+
+function weighSolids(line: string): string {
+  const m = line.match(ML_LINE)
+  if (!m) return line
+  const [, a, unit, rest] = m
+  const what = rest.split(/[,(]/)[0].slice(0, 40)
+  const grams = LIQUID.test(what) ? undefined : CUP_GRAMS.find(([re]) => re.test(what))?.[1]
+  if (!grams) return line
+  const ml = unit.toLowerCase() === 'l' ? 1000 : 1
+  return `${amounts(a, n => metric((n * ml * grams) / CUP_ML, 'g'))} ${rest}`
+}
+
+// --- Tidying -----------------------------------------------------------------
+
+const FRACTION_CHARS: Record<string, string> = {
+  '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞',
+}
+const DECIMAL_CHARS: Record<string, string> = { '5': '½', '25': '¼', '75': '¾' }
+const AFTER_NUMBER = String.raw`(?<=[\d½⅓⅔¼¾⅛⅜⅝⅞]\s?)`
+// A trailing full stop is kept when it ends a sentence.
+const UNIT_DOT = String.raw`(?:\.(?=\s+\p{L}))?`
+const METRIC_WORDS: [RegExp, string][] = [
+  [/^(?:grams?|g)$/i, 'g'], [/^(?:kilograms?|kg)$/i, 'kg'], [/^(?:millilit(?:re|er)s?|ml)$/i, 'ml'], [/^(?:lit(?:re|er)s?|l)$/i, 'l'],
+]
+const COUNT_UNITS = 'clove|sprig|tin|can|pack|packet|slice|handful|bunch|jar|block|stick'
+// Words that legitimately repeat.
+const DOUBLED_OK = new Set(['piri', 'peri', 'mahi', 'cous', 'bang'])
+const PROPER: [RegExp, string][] = [
+  ['jersey royals?', 'Jersey Royal'], ['maris piper', 'Maris Piper'], ['scotch bonnet', 'Scotch bonnet'],
+  ['italian', 'Italian'], ['parmesan', 'Parmesan'], ['dijon', 'Dijon'], ['worcestershire', 'Worcestershire'],
+  ['persian', 'Persian'], ['english', 'English'], ['chinese', 'Chinese'], ['savoy', 'Savoy'], ['aleppo', 'Aleppo'],
+  ['greek', 'Greek'], ['thai', 'Thai'], ['mexican', 'Mexican'], ['spanish', 'Spanish'], ['french', 'French'],
+  ['japanese', 'Japanese'], ['korean', 'Korean'], ['indian', 'Indian'], ['kalamata', 'Kalamata'], ['tenderstem', 'Tenderstem'],
+].map(([word, proper]) => [new RegExp(String.raw`\b${word}\b`, 'gi'), proper] as [RegExp, string])
+
+// Spoons, metric units and repeated words, for ingredients and steps alike.
+function tidyText(text: string): string {
+  return text
+    .replace(new RegExp(String.raw`${AFTER_NUMBER}\b(?:tablespoons?|tbsps?|tbs)\b${UNIT_DOT}`, 'giu'), 'tbsp')
+    .replace(new RegExp(String.raw`${AFTER_NUMBER}\b(?:teaspoons?|tsps?)\b${UNIT_DOT}`, 'giu'), 'tsp')
+    .replace(/(\d)\s*(grams?|kilograms?|millilit(?:re|er)s?|lit(?:re|er)s?|g|kg|ml|l)\b/gi, (match, n, u) => {
+      const unit = METRIC_WORDS.find(([re]) => re.test(u))?.[1]
+      return unit ? `${n}${unit}` : match
+    })
+    .replace(/\b(\p{L}+)(?:\s+\1\b)+/giu, (match, word: string) => (DOUBLED_OK.has(word.toLowerCase()) ? match : word))
+}
+
+// Lines Written Like A Title go to sentence case, keeping proper nouns and acronyms.
+function sentenceCase(line: string): string {
+  // Notes in brackets are usually lower case already, so they don't count.
+  const words = line.replace(/\([^)]*\)/g, ' ').match(/\p{L}[\p{L}'’-]*/gu) ?? []
+  const isProper = (w: string) => PROPER.some(([re]) => { re.lastIndex = 0; return re.test(w) })
+  const isUnit = (w: string) => new RegExp(String.raw`^(?:tsp|tbsp|(?:${COUNT_UNITS})s?)$`).test(w)
+  const counted = (/^\p{L}/u.test(line) ? words.slice(1) : words).filter(w => !isProper(w) && !isUnit(w))
+  const capitalised = counted.filter(w => /^\p{Lu}\p{Ll}/u.test(w))
+  if (!capitalised.length || capitalised.length * 2 < counted.length) return line
+  let first = /^\p{L}/u.test(line)
+  return line.replace(/\p{L}[\p{L}'’-]*/gu, w => {
+    if (first) { first = false; return w }
+    return /^\p{Lu}\p{Ll}*(?:['’-]\p{L}+)*$/u.test(w) && !isProper(w) ? w.toLowerCase() : w
+  })
+}
+
+function tidyIngredient(line: string): string {
+  let s = tidyText(line)
+    .replace(/(\d)(?!(?:g|kg|ml|l|cm|mm|x|[CF])\b)(?=[A-Za-z])/g, '$1 ')
+    // "Half a lemon"
+    .replace(/^half\s+an?\s+/i, '½ ')
+    // "1 1/2", "1/2", "1 ½", "0.5", "1.5"
+    .replace(/(\d+)\s+(\d\/\d)\b/g, (match, whole, f) => (FRACTION_CHARS[f] ? whole + FRACTION_CHARS[f] : match))
+    .replace(/(?<![\d\/])(\d\/\d)(?![\d\/])/g, f => FRACTION_CHARS[f] ?? f)
+    .replace(/(\d+)\s+([½⅓⅔¼¾⅛⅜⅝⅞])/g, '$1$2')
+    .replace(/(?<![\d.])(\d+)\.(5|25|75)(?!\d)(?!\s*(?:g|kg|ml|l|cm|mm)\b)/g, (_, whole, d) => (whole === '0' ? '' : whole) + DECIMAL_CHARS[d])
+    // "90g of oats", "1 tsp of butter"
+    .replace(/(\d(?:g|kg|ml|l)|\b(?:tsp|tbsp))\s+of\s+/gi, '$1 ')
+    // "4 Clove" -> "4 cloves"
+    .replace(new RegExp(String.raw`^(\d+)\s+(${COUNT_UNITS})\b`, 'i'), (_, n, u) => `${n} ${u.toLowerCase()}${Number(n) > 1 ? 's' : ''}`)
+    // "((~2 tsp))", "lemon, (~2 tsp)", "onion, (diced)"
+    .replace(/\(\(([^()]*)\)\)/g, '($1)')
+    .replace(/,\s*\((?=[~\d½⅓⅔¼¾⅛⅜⅝⅞])/g, ' (')
+    .replace(/,\s*\(([^()]*)\)/g, ', $1')
+    .replace(/[\s.,*]+$/, '')
+  // "oyster mushrooms 100g"
+  s = s.replace(new RegExp(String.raw`^(\D+?)\s+(${AMOUNT}\s*(?:g|kg|ml|l))$`, 'i'), '$2 $1')
+  s = sentenceCase(s)
+  for (const [re, proper] of PROPER) s = s.replace(re, proper)
+  return weighSolids(s)
+}
+
 // --- Capitals ----------------------------------------------------------------
 
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'n', 'of', 'on', 'or', 'the', 'to', 'with'])
@@ -223,7 +328,8 @@ export function titleCase(title: string): string {
 
 // --- Recipe ------------------------------------------------------------------
 
-const localiseLine = (line: string) => capitalise(metricUnits(britishNames(line)))
+const localiseIngredient = (line: string) => capitalise(tidyIngredient(metricUnits(britishNames(line))))
+const localiseStep = (line: string) => capitalise(tidyText(metricUnits(britishNames(line))))
 
 export function localiseRecipe<T extends Pick<RecipeDraft, 'title' | 'ingredients' | 'steps'>>(recipe: T): T {
   const title = dropAlternatives(recipe.title).replace(/\b(?:coriander|cilantro)\b\s*/gi, '').replace(/\s{2,}/g, ' ').trim()
@@ -234,7 +340,7 @@ export function localiseRecipe<T extends Pick<RecipeDraft, 'title' | 'ingredient
       .filter(line => !ONLY_HERB.test(parseIngredient(line).name))
       .map(dropAlternatives)
       .filter(line => line && !MENTION.test(line))
-      .map(localiseLine),
-    steps: recipe.steps.map(dropSentences).filter(Boolean).map(localiseLine),
+      .map(localiseIngredient),
+    steps: recipe.steps.map(dropSentences).filter(Boolean).map(localiseStep),
   }
 }

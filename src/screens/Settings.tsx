@@ -5,27 +5,29 @@ import { auth } from '../firebase'
 import { Emoji } from '../components/Emoji'
 import { FieldTools } from '../components/FieldTools'
 import { useToast } from '../components/Toast'
+import { restoreRecipes, tidyAllRecipes } from '../data/recipes'
 import {
   addMember, addStaple, removeMember, removeStaple, renameHousehold, switchHousehold,
 } from '../data/household'
 import { isIos, isStandalone, useInstallPrompt } from '../lib/install'
 import { normaliseName } from '../lib/ingredients'
 import { setTheme, THEMES, useTheme } from '../lib/theme'
-import type { Household } from '../types'
+import type { Household, Recipe } from '../types'
 
 interface Invite { id: string; name: string; ownerEmail: string }
 
 const AVATAR_COLOURS = ['var(--coral)', 'var(--grape)', 'var(--sky)', 'var(--mint)', 'var(--orange)']
 
 export function Settings({
-  user, household, invites, onBack,
-}: { user: User; household: Household; invites: Invite[]; onBack: () => void }) {
+  user, household, invites, recipes, onBack,
+}: { user: User; household: Household; invites: Invite[]; recipes: Recipe[] | null; onBack: () => void }) {
   const toast = useToast()
   const theme = useTheme()
   const { available, install } = useInstallPrompt()
   const [email, setEmail] = useState('')
   const [staple, setStaple] = useState('')
   const [name, setName] = useState(household.name)
+  const [tidying, setTidying] = useState(false)
   const isOwner = household.ownerUid === user.uid
   const me = (user.email ?? '').toLowerCase()
 
@@ -42,6 +44,20 @@ export function Settings({
       window.location.href = `mailto:${value}?subject=${encodeURIComponent('Join our shopping list')}&body=${encodeURIComponent(message)}`
     }
     toast(`${value} can now sign in and see everything`)
+  }
+
+  const tidyRecipes = async () => {
+    if (!recipes) return
+    setTidying(true)
+    try {
+      const before = await tidyAllRecipes(household.id, recipes)
+      if (!before.length) toast('Every recipe is already tidy ✨')
+      else toast(`Tidied ${before.length} recipe${before.length === 1 ? '' : 's'} ✨`, { label: 'Undo', onClick: () => restoreRecipes(household.id, before) })
+    } catch {
+      toast('Couldn’t tidy the recipes. Try again.')
+    } finally {
+      setTidying(false)
+    }
   }
 
   const addStapleItem = async () => {
@@ -157,6 +173,16 @@ export function Settings({
             ))}
           </AnimatePresence>
         </div>
+      </div>
+
+      <div className="card section">
+        <h3 style={{ marginBottom: 6 }}><Emoji>🧹</Emoji> Tidy recipes</h3>
+        <p className="subtle" style={{ marginTop: 0 }}>
+          Writes units, fractions and capitals the same way in every recipe, converts cups and ounces to metric, uses British names, and takes out coriander. New imports are tidied this way already.
+        </p>
+        <motion.button className="btn block" onClick={tidyRecipes} disabled={!recipes?.length || tidying} whileTap={{ scale: 0.97 }}>
+          {tidying ? 'Tidying…' : `Tidy up all ${recipes?.length ?? ''} recipes`}
+        </motion.button>
       </div>
     </motion.div>
   )

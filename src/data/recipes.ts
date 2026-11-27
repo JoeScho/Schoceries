@@ -5,6 +5,7 @@ import {
 import { httpsCallable } from 'firebase/functions'
 import { db, functions } from '../firebase'
 import { parseServings } from '../lib/ingredients'
+import { localiseRecipe } from '../lib/localise'
 import type { Household, Recipe, RecipeDraft } from '../types'
 
 const recipesCol = (hid: string) => collection(db, 'households', hid, 'recipes')
@@ -55,6 +56,31 @@ export async function importFromUrl(url: string): Promise<RecipeDraft> {
     labels: [],
   }
 }
+
+type Tidied = Pick<Recipe, 'id' | 'title' | 'ingredients' | 'steps'>
+
+const sameRecipe = (a: Tidied, b: Tidied) =>
+  a.title === b.title && a.ingredients.join('\n') === b.ingredients.join('\n') && a.steps.join('\n') === b.steps.join('\n')
+
+// A batch holds at most 500 writes.
+async function writeRecipes(hid: string, recipes: Tidied[]) {
+  for (let i = 0; i < recipes.length; i += 400) {
+    const batch = writeBatch(db)
+    for (const r of recipes.slice(i, i + 400)) {
+      batch.update(doc(recipesCol(hid), r.id), { title: r.title, ingredients: r.ingredients, steps: r.steps })
+    }
+    await batch.commit()
+  }
+}
+
+// Runs the import tidy-up over every saved recipe. Returns the recipes it changed, as they were, so it can be undone.
+export async function tidyAllRecipes(hid: string, recipes: Recipe[]): Promise<Tidied[]> {
+  const changed = recipes.map(r => ({ before: r, after: localiseRecipe(r) })).filter(({ before, after }) => !sameRecipe(before, after))
+  await writeRecipes(hid, changed.map(c => c.after))
+  return changed.map(({ before: { id, title, ingredients, steps } }) => ({ id, title, ingredients, steps }))
+}
+
+export const restoreRecipes = (hid: string, recipes: Tidied[]) => writeRecipes(hid, recipes)
 
 // Renaming or deleting a label rewrites the household list and every recipe using it in one batch.
 export async function renameLabel(h: Household, recipes: Recipe[], from: string, to: string) {
