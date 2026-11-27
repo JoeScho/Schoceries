@@ -38,6 +38,8 @@ export function Shop({
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<ShopItem | null>(null)
   const [regulars, setRegulars] = useState(false)
+  // The item whose tick finished the shop: it ticks without animating, so only the celebration plays.
+  const [finishingId, setFinishingId] = useState<string | null>(null)
   const recipeById = useMemo(() => new Map((recipes ?? []).map(r => [r.id, r])), [recipes])
   const confetti = useConfetti()
   const [celebrating, setCelebrating] = useState(false)
@@ -53,12 +55,10 @@ export function Shop({
     if (!items) return
     const complete = items.length > 0 && items.every(i => i.checked)
     if (complete && wasComplete.current === false) {
-      // Lets the last item's tick play before the whole-shop celebration covers it. Not cancelled when
-      // the list updates again (the server confirming the tick), only when leaving the screen.
-      celebrationTimers.current.push(
-        window.setTimeout(() => { setCelebrating(true); confetti() }, 650),
-        window.setTimeout(confetti, 1350),
-      )
+      setCelebrating(true)
+      confetti()
+      // Not cancelled when the list updates again (the server confirming the tick), only when leaving the screen.
+      celebrationTimers.current.push(window.setTimeout(confetti, 700))
     }
     wasComplete.current = complete
   }, [items, confetti])
@@ -168,9 +168,13 @@ export function Shop({
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0, x: 60 }}
                         transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-                        onClick={() => setChecked(household.id, item.id, !item.checked)}
+                        onClick={() => {
+                          const finishing = !item.checked && items.every(i => i.checked || i.id === item.id)
+                          setFinishingId(finishing ? item.id : null)
+                          setChecked(household.id, item.id, !item.checked)
+                        }}
                       >
-                        <Check on={item.checked} />
+                        <Check on={item.checked} instant={item.id === finishingId} />
                         <span className="name">{item.name}</span>
                         {qty !== null && <span className="qty">{formatQty(qty, item.unit)}</span>}
                         <button className="more" aria-label="Item options" onClick={e => { e.stopPropagation(); setEditing(item) }}>⋯</button>

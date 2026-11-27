@@ -1,11 +1,12 @@
 import { motion } from 'motion/react'
 
-export function Check({ on }: { on: boolean }) {
+// `instant` skips the animation, e.g. for the tick that finishes the shop.
+export function Check({ on, instant = false }: { on: boolean; instant?: boolean }) {
   return (
     <motion.span
       className={`check ${on ? 'on' : ''}`}
       animate={{ scale: on ? [1, 1.3, 1] : 1 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: instant ? 0 : 0.3 }}
       aria-hidden
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -17,7 +18,7 @@ export function Check({ on }: { on: boolean }) {
           strokeLinejoin="round"
           initial={false}
           animate={{ pathLength: on ? 1 : 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: instant ? 0 : 0.25 }}
         />
       </svg>
     </motion.span>
