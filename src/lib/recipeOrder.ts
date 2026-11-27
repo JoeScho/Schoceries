@@ -3,13 +3,14 @@
 import type { PlanEntry, Recipe } from '../types'
 import { scoreRecipe, type RecipeScore } from './seasons'
 
-export type RecipeOrder = 'alphabetical' | 'most-used' | 'sustainability' | 'recent'
+export type RecipeOrder = 'alphabetical' | 'most-used' | 'sustainability' | 'recent' | 'quickest'
 
 export const RECIPE_ORDERS: { value: RecipeOrder; label: string }[] = [
   { value: 'alphabetical', label: 'Alphabetical' },
   { value: 'most-used', label: 'Most used' },
   { value: 'sustainability', label: 'Sustainability' },
   { value: 'recent', label: 'Recently added' },
+  { value: 'quickest', label: 'Quickest first' },
 ]
 
 const byTitle = (a: Recipe, b: Recipe) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base', numeric: true })
@@ -37,6 +38,9 @@ export function orderRecipes(
     case 'recent':
       // A recipe saved moments ago has no server timestamp yet. It is the newest, so it goes first.
       return byRank(recipes, r => r.createdAt?.toMillis() ?? Infinity)
+    case 'quickest':
+      // Shortest first; recipes without a time go to the end.
+      return byRank(recipes, r => (r.totalTime ? -r.totalTime : -Infinity))
     default:
       return [...recipes].sort(byTitle)
   }

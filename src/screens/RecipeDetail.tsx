@@ -9,6 +9,7 @@ import { CATEGORY_BY_ID, categorise } from '../lib/categories'
 import { parseIngredient } from '../lib/ingredients'
 import { isStaple } from '../lib/list'
 import { classifyIngredient, currentMonth, scoreLabel, scoreRecipe, STATUS_LABEL } from '../lib/seasons'
+import { formatMinutes } from '../lib/time'
 import { useWakeLock } from '../lib/wakeLock'
 import type { Household, PlanEntry, Recipe } from '../types'
 
@@ -75,6 +76,7 @@ export function RecipeDetail({
           <span key={l} className="chip" style={{ background: labelColour(household.recipeLabels, l), color: 'var(--on-color)', boxShadow: 'none', borderColor: 'transparent' }}>{l}</span>
         ))}
         {recipe.servings && <span className="chip"><Emoji>🍽️</Emoji> Serves {recipe.servings}</span>}
+        {recipe.totalTime ? <span className="chip"><Emoji>⏱️</Emoji> {formatMinutes(recipe.totalTime)}</span> : null}
         {host && <a className="chip" href={recipe.sourceUrl!} target="_blank" rel="noreferrer"><Emoji>🔗</Emoji> {host}</a>}
         {inShop && <span className="chip ok"><Emoji>🛒</Emoji> In shop · {planEntry.portions} portions</span>}
       </div>

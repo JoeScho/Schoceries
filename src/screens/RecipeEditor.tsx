@@ -26,6 +26,7 @@ export function RecipeEditor({
   const [image, setImage] = useState(initial.image)
   const [sourceUrl, setSourceUrl] = useState(initial.sourceUrl ?? '')
   const [servings, setServings] = useState(initial.servings ? String(initial.servings) : '')
+  const [totalTime, setTotalTime] = useState(initial.totalTime ? String(initial.totalTime) : '')
   const [ingredients, setIngredients] = useState(initial.ingredients.join('\n'))
   const [steps, setSteps] = useState(initial.steps.join('\n\n'))
   const [chosen, setChosen] = useState<string[]>(initial.labels ?? [])
@@ -51,6 +52,7 @@ export function RecipeEditor({
         image,
         sourceUrl: sourceUrl.trim() || null,
         servings: Number(servings) > 0 ? Number(servings) : null,
+        totalTime: Number(totalTime) > 0 ? Math.round(Number(totalTime)) : null,
         labels: chosen.filter(l => labels.includes(l)),
         ingredients: splitIngredients(ingredients),
         steps: splitSteps(steps),
@@ -119,17 +121,21 @@ export function RecipeEditor({
         </div>
       )}
       <div className="row" style={{ alignItems: 'flex-start', marginTop: 16 }}>
-        <label className="field" style={{ width: 110 }}>
+        <label className="field" style={{ flex: 1 }}>
           <span>Serves</span>
           <input type="number" inputMode="numeric" min={1} value={servings} onChange={e => setServings(e.target.value)} placeholder="4" />
         </label>
         <label className="field" style={{ flex: 1 }}>
-          <span>Source link</span>
-          <FieldTools value={sourceUrl} onChange={setSourceUrl} url>
-            <input type="url" inputMode="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} placeholder="https://…" />
-          </FieldTools>
+          <span>Total time · mins</span>
+          <input type="number" inputMode="numeric" min={1} value={totalTime} onChange={e => setTotalTime(e.target.value)} placeholder="45" />
         </label>
       </div>
+      <label className="field">
+        <span>Source link</span>
+        <FieldTools value={sourceUrl} onChange={setSourceUrl} url>
+          <input type="url" inputMode="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} placeholder="https://…" />
+        </FieldTools>
+      </label>
       <label className="field">
         <span>Ingredients · one per line</span>
         <FieldTools value={ingredients} onChange={setIngredients}>

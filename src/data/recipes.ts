@@ -34,6 +34,7 @@ interface Imported {
   title: string
   image: string | null
   servings: string | null
+  totalTime: number | null
   ingredients: string[]
   steps: string[]
   sourceUrl: string
@@ -48,6 +49,7 @@ export async function importFromUrl(url: string): Promise<RecipeDraft> {
     image: data.image,
     sourceUrl: data.sourceUrl,
     servings: parseServings(data.servings),
+    totalTime: data.totalTime ?? null,
     ingredients: data.ingredients,
     steps: data.steps,
     labels: [],

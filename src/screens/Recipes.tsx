@@ -7,6 +7,7 @@ import { ScoreBar } from '../components/ScoreBar'
 import { SettingsButton } from '../components/SettingsButton'
 import { loadRecipeOrder, orderRecipes, RECIPE_ORDERS, saveRecipeOrder, type RecipeOrder } from '../lib/recipeOrder'
 import { currentMonth, scoreLabel, scoreRecipe } from '../lib/seasons'
+import { formatMinutes } from '../lib/time'
 import type { Household, PlanEntry, Recipe } from '../types'
 
 export function Recipes({
@@ -107,7 +108,7 @@ export function Recipes({
               <div className="meta">
                 <div className="title">{r.title || 'Untitled recipe'}</div>
                 <div className="subtle" style={{ fontSize: 13, marginTop: 4 }}>
-                  {r.ingredients.length} ingredients
+                  {r.ingredients.length} ingredients{r.totalTime ? ` · ${formatMinutes(r.totalTime)}` : ''}
                 </div>
                 {scores?.has(r.id) && (
                   <div className="subtle" style={{ fontSize: 13, marginTop: 2 }}>{scoreLabel(scores.get(r.id)!)}</div>

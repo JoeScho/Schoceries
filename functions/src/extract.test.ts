@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractRecipe } from './extract'
+import { durationMinutes, extractRecipe } from './extract'
 
 const page = (body: string) => `<html><head>${body}</head><body></body></html>`
 
@@ -50,5 +50,33 @@ describe('extractRecipe', () => {
   it('returns title and image only when there is no recipe data', () => {
     const r = extractRecipe(page('<meta property="og:title" content="Blog post"><meta property="og:image" content="https://x.com/a.jpg">'), 'https://x.com')
     expect(r).toMatchObject({ title: 'Blog post', image: 'https://x.com/a.jpg', ingredients: [], steps: [] })
+  })
+
+  it('reads the total time, or adds up prep and cook time', () => {
+    const ld = (extra: object) => page(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: 'X', ...extra })}</script>`)
+    expect(extractRecipe(ld({ totalTime: 'PT1H30M', prepTime: 'PT5M' }), 'https://x.com').totalTime).toBe(90)
+    expect(extractRecipe(ld({ prepTime: 'PT15M', cookTime: 'PT40M' }), 'https://x.com').totalTime).toBe(55)
+    expect(extractRecipe(ld({}), 'https://x.com').totalTime).toBeNull()
+  })
+
+  it('reads microdata times from the content attribute', () => {
+    const html = `<div itemscope itemtype="http://schema.org/Recipe"><h1 itemprop="name">Soup</h1>
+      <meta itemprop="prepTime" content="PT10M"><time itemprop="cookTime" datetime="PT20M">20 mins</time></div>`
+    expect(extractRecipe(html, 'https://x.com').totalTime).toBe(30)
+  })
+})
+
+describe('durationMinutes', () => {
+  it('parses ISO 8601 durations into minutes', () => {
+    expect(durationMinutes('PT45M')).toBe(45)
+    expect(durationMinutes('P0DT2H0M')).toBe(120)
+    expect(durationMinutes('PT1H0M30S')).toBe(61)
+    expect(durationMinutes(['PT20M'])).toBe(20)
+  })
+
+  it('ignores empty, zero and non-ISO values', () => {
+    expect(durationMinutes('PT0M')).toBeNull()
+    expect(durationMinutes('20 minutes')).toBeNull()
+    expect(durationMinutes(undefined)).toBeNull()
   })
 })

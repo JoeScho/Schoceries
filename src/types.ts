@@ -17,6 +17,7 @@ export interface Recipe {
   image: string | null
   sourceUrl: string | null
   servings: number | null
+  totalTime?: number | null // minutes; older recipes have none
   ingredients: string[]
   steps: string[]
   labels: string[]

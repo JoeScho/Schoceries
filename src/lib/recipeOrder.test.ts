@@ -14,12 +14,13 @@ const titles = (rs: Recipe[]) => rs.map(r => r.title)
 const ctx = { plan: [] as PlanEntry[], month: 11 }
 
 describe('RECIPE_ORDERS', () => {
-  it('lists the four orderings with their labels', () => {
+  it('lists the orderings with their labels', () => {
     expect(RECIPE_ORDERS).toEqual([
       { value: 'alphabetical', label: 'Alphabetical' },
       { value: 'most-used', label: 'Most used' },
       { value: 'sustainability', label: 'Sustainability' },
       { value: 'recent', label: 'Recently added' },
+      { value: 'quickest', label: 'Quickest first' },
     ])
   })
 })
@@ -66,6 +67,18 @@ describe('orderRecipes', () => {
       recipe('4', 'Middle', { createdAt: at(200) }),
     ]
     expect(titles(orderRecipes(rs, 'recent', ctx))).toEqual(['Pending', 'Newest', 'Middle', 'Oldest'])
+  })
+
+  it('quickest is shortest total time first, recipes without a time last, ties alphabetical', () => {
+    const rs = [
+      recipe('1', 'Stew', { totalTime: 180 }),
+      recipe('2', 'Untimed'),
+      recipe('3', 'Toast', { totalTime: 5 }),
+      recipe('4', 'Pasta', { totalTime: 20 }),
+      recipe('5', 'Omelette', { totalTime: 5 }),
+      recipe('6', 'Also untimed', { totalTime: null }),
+    ]
+    expect(titles(orderRecipes(rs, 'quickest', ctx))).toEqual(['Omelette', 'Toast', 'Pasta', 'Stew', 'Also untimed', 'Untimed'])
   })
 
   it('does not mutate its input', () => {

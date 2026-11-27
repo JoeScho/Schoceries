@@ -4,6 +4,7 @@ export interface ExtractedRecipe {
   title: string
   image: string | null
   servings: string | null
+  totalTime: number | null // minutes
   ingredients: string[]
   steps: string[]
   sourceUrl: string
@@ -109,13 +110,33 @@ function fromMicrodata($: cheerio.CheerioAPI): Partial<ExtractedRecipe> | null {
     return lis.length ? lis.map(li => decode($(li).text())) : [decode($(e).text())]
   }).filter(Boolean)
   const img = prop('image').first()
+  const time = (name: string) => prop(name).first().attr('content') ?? prop(name).first().attr('datetime')
   return {
     title: decode(prop('name').first().text()),
     image: img.attr('src') ?? img.attr('content') ?? null,
     servings: decode(prop('recipeYield').first().text()) || null,
+    totalTime: totalMinutes(time('totalTime'), time('prepTime'), time('cookTime')),
     ingredients,
     steps,
   }
+}
+
+// schema.org times are ISO 8601 durations such as PT1H30M or P0DT0H45M.
+export function durationMinutes(v: unknown): number | null {
+  const text = asArray(v as unknown).find(x => typeof x === 'string') as string | undefined
+  const m = text?.trim().match(/^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i)
+  if (!m) return null
+  const [d, h, min, s] = m.slice(1).map(x => Number(x ?? 0))
+  const total = Math.round(d * 1440 + h * 60 + min + s / 60)
+  return total > 0 ? total : null
+}
+
+// Many sites leave out totalTime but give the prep and cook times.
+function totalMinutes(total: unknown, prep: unknown, cook: unknown): number | null {
+  const given = durationMinutes(total)
+  if (given) return given
+  const sum = (durationMinutes(prep) ?? 0) + (durationMinutes(cook) ?? 0)
+  return sum > 0 ? sum : null
 }
 
 function absolute(url: string | null | undefined, base: string): string | null {
@@ -138,6 +159,7 @@ export function extractRecipe(html: string, pageUrl: string): ExtractedRecipe {
       title: decode(String(ld.name ?? ogTitle ?? '')),
       image: absolute(imageUrl(ld.image) ?? ogImage, pageUrl),
       servings: ld.recipeYield == null ? null : asArray(ld.recipeYield as string | string[]).map(String).join(' '),
+      totalTime: totalMinutes(ld.totalTime, ld.prepTime, ld.cookTime),
       ingredients: asArray(ld.recipeIngredient as string[] | undefined ?? ld.ingredients as string[] | undefined)
         .map(i => decode(String(i)))
         .filter(Boolean),
@@ -151,6 +173,7 @@ export function extractRecipe(html: string, pageUrl: string): ExtractedRecipe {
     title: md?.title || decode(ogTitle ?? ''),
     image: absolute(md?.image ?? ogImage, pageUrl),
     servings: md?.servings ?? null,
+    totalTime: md?.totalTime ?? null,
     ingredients: md?.ingredients ?? [],
     steps: md?.steps ?? [],
     sourceUrl: pageUrl,
