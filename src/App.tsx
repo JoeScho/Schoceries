@@ -1,10 +1,13 @@
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fillGaps } from './lib/estimate'
 import { mealsOnShop } from './lib/list'
+import { clearShare, takeShare } from './lib/share'
 import type { User } from 'firebase/auth'
 import { BottomNav, type Tab } from './components/BottomNav'
 import { ALL } from './components/LabelTabs'
 import { useConfetti } from './components/Confetti'
+import { TimerTray } from './components/TimerTray'
 import { useToast } from './components/Toast'
 import { addStaple, removeStaple, useAuth, useHousehold, useInvites } from './data/household'
 import { createRecipe, deleteRecipe, updateRecipe, useRecipes } from './data/recipes'
@@ -63,7 +66,9 @@ function SignedIn({ user, household }: { user: User; household: Household }) {
   const recipes = useRecipes(household.id)
   const items = useItems(household.id)
   const plan = usePlan(household.id)
-  const [adding, setAdding] = useState(false)
+  // A recipe shared in from another app opens the add sheet straight away.
+  const [shared, setShared] = useState(takeShare)
+  const [adding, setAdding] = useState(() => !!shared)
   const [shopping, setShopping] = useState(false)
   const [managingLabels, setManagingLabels] = useState(false)
   // Kept here so the chosen tab survives opening a recipe and coming back.
@@ -204,11 +209,18 @@ function SignedIn({ user, household }: { user: User; household: Household }) {
 
       {route.name !== 'edit' && route.name !== 'settings' && <BottomNav tab={tab} shopCount={unchecked} weekCount={plan.filter(p => !p.cooked).length} onChange={t => t !== route.name && go({ name: t })} />}
 
+      <TimerTray />
+
       <AddRecipeSheet
         open={adding}
-        onClose={() => setAdding(false)}
-        // A recipe added while a label tab is open starts with that label.
-        onDraft={(draft, warning) => go({ name: 'edit', draft: { ...draft, labels: activeLabel === ALL ? draft.labels : [activeLabel] }, warning })}
+        shared={shared}
+        onClose={() => { setAdding(false); setShared(null); clearShare() }}
+        onDraft={(draft, warning) => {
+          // A recipe added while a label tab is open starts with that label; otherwise the time and labels are guessed.
+          const filled = fillGaps(activeLabel === ALL ? draft : { ...draft, labels: [activeLabel] }, household.recipeLabels)
+          const guessed = (!draft.totalTime && !!filled.totalTime) || (!draft.labels.length && activeLabel === ALL && filled.labels.length > 0)
+          go({ name: 'edit', draft: filled, warning: warning ?? (guessed ? 'The time and labels are a best guess. Check them before saving.' : undefined) })
+        }}
       />
 
       <LabelsSheet

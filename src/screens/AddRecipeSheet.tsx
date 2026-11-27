@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Emoji, EmojiGlyph } from '../components/Emoji'
 import { FieldTools } from '../components/FieldTools'
 import { Sheet } from '../components/Sheet'
 import { importFromUrl } from '../data/recipes'
 import { parseCaption } from '../lib/caption'
 import { localiseRecipe } from '../lib/localise'
+import type { Shared } from '../lib/share'
 import type { RecipeDraft } from '../types'
 
 type Mode = 'choose' | 'link' | 'caption'
@@ -13,8 +14,8 @@ type Mode = 'choose' | 'link' | 'caption'
 const EMPTY: RecipeDraft = { title: '', image: null, sourceUrl: null, servings: 4, ingredients: [], steps: [], labels: [] }
 
 export function AddRecipeSheet({
-  open, onClose, onDraft,
-}: { open: boolean; onClose: () => void; onDraft: (draft: RecipeDraft, warning?: string) => void }) {
+  open, shared, onClose, onDraft,
+}: { open: boolean; shared: Shared | null; onClose: () => void; onDraft: (draft: RecipeDraft, warning?: string) => void }) {
   const [mode, setMode] = useState<Mode>('choose')
   const [url, setUrl] = useState('')
   const [caption, setCaption] = useState('')
@@ -27,11 +28,11 @@ export function AddRecipeSheet({
     window.setTimeout(() => { setMode('choose'); setError(null); setBusy(false) }, 300)
   }
 
-  const doImport = async () => {
+  const doImport = async (target = url) => {
     setError(null)
     setBusy(true)
     try {
-      const draft = localiseRecipe(await importFromUrl(url.trim()))
+      const draft = localiseRecipe(await importFromUrl(target.trim()))
       setUrl('')
       const warning = draft.ingredients.length === 0
         ? "Couldn't find a recipe on that page. Fill in the gaps below, or paste the text instead."
@@ -55,6 +56,22 @@ export function AddRecipeSheet({
     setCaptionLink('')
     close()
   }
+
+  // Something shared in from another app: fetch a website straight away, or fill in the caption form.
+  useEffect(() => {
+    if (!open || !shared) return
+    if (shared.kind === 'link') {
+      setMode('link')
+      setUrl(shared.url)
+      void doImport(shared.url)
+    } else {
+      setMode('caption')
+      setCaption(shared.caption)
+      setCaptionLink(shared.link ?? '')
+    }
+    // Runs once per share; doImport only reads state it is given.
+  }, [open, shared])
+  const sharedLinkOnly = shared?.kind === 'caption' && !shared.caption && !caption.trim()
 
   // Pasting an Instagram link into the link box is the most likely mistake.
   const looksInstagram = /instagram\.com/i.test(url)
@@ -101,7 +118,7 @@ export function AddRecipeSheet({
                 <input type="url" inputMode="url" placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} autoFocus />
               </FieldTools>
             </label>
-            <button className="btn block" disabled={!url.trim() || busy} onClick={doImport}>
+            <button className="btn block" disabled={!url.trim() || busy} onClick={() => doImport()}>
               {busy ? <Cooking /> : 'Fetch recipe'}
             </button>
           </motion.div>
@@ -111,6 +128,7 @@ export function AddRecipeSheet({
           <motion.div key="caption" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }}>
             <button className="text-btn" onClick={() => setMode('choose')}>← Back</button>
             <h2 style={{ marginTop: 6 }}><Emoji>📸</Emoji> Paste the caption</h2>
+            {sharedLinkOnly && <div className="hint">Instagram only shares the link. Copy the caption from the post and paste it below.</div>}
             <label className="field">
               <span>Caption text</span>
               <FieldTools value={caption} onChange={setCaption}>

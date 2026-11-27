@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Emoji } from '../components/Emoji'
 import { labelColour } from '../components/LabelTabs'
 import { RecipeImage } from '../components/RecipeImage'
@@ -9,7 +9,9 @@ import { CATEGORY_BY_ID, categorise } from '../lib/categories'
 import { parseIngredient } from '../lib/ingredients'
 import { isStaple } from '../lib/list'
 import { classifyIngredient, currentMonth, scoreLabel, scoreRecipe, STATUS_LABEL } from '../lib/seasons'
+import { annotateSteps, type AnnotatedStep } from '../lib/stepParts'
 import { formatMinutes } from '../lib/time'
+import { startTimer } from '../lib/timers'
 import { useWakeLock } from '../lib/wakeLock'
 import type { Household, PlanEntry, Recipe } from '../types'
 
@@ -36,6 +38,7 @@ export function RecipeDetail({
   const [menu, setMenu] = useState(false)
   const [month] = useState(currentMonth)
   const score = scoreRecipe(recipe.ingredients, month)
+  const annotated = useMemo(() => annotateSteps(recipe.ingredients, recipe.steps), [recipe.ingredients, recipe.steps])
   // Screen stays on while following the steps, so it doesn't lock mid-recipe.
   useWakeLock(tab === 'steps')
   const inShop = !!planEntry && onShop
@@ -137,10 +140,10 @@ export function RecipeDetail({
                 whileTap={{ scale: 0.98 }}
               >
                 <span className="num" style={{ background: STEP_COLOURS[i % STEP_COLOURS.length] }}>{done.has(i) ? '✓' : i + 1}</span>
-                <span className="body">{s}</span>
+                <span className="body"><StepBody step={annotated[i]} fallback={s} timerLabel={`${recipe.title} · step ${i + 1}`} /></span>
               </motion.li>
             ))}
-            {recipe.steps.length > 0 && <p className="subtle" style={{ textAlign: 'center', fontSize: 14 }}>Tap a step to tick it off.</p>}
+            {recipe.steps.length > 0 && <p className="subtle" style={{ textAlign: 'center', fontSize: 14 }}>Tap a step to tick it off, or a ⏱ time to start a timer.</p>}
           </motion.ol>
         )}
       </AnimatePresence>
@@ -165,5 +168,35 @@ export function RecipeDetail({
         )}
       </div>
     </motion.div>
+  )
+}
+
+// A step with each ingredient's amount beside its first mention, and times you can tap to start a timer.
+function StepBody({ step, fallback, timerLabel }: { step: AnnotatedStep | undefined; fallback: string; timerLabel: string }) {
+  if (!step) return <>{fallback}</>
+  return (
+    <>
+      {step.parts.map((p, i) =>
+        p.kind === 'text' ? (
+          <span key={i}>{p.text}</span>
+        ) : p.kind === 'ingredient' ? (
+          <span key={i}>{p.text}{p.amount && <span className="step-amt">{p.amount}</span>}</span>
+        ) : (
+          <button
+            key={i}
+            className="step-timer"
+            onClick={e => { e.stopPropagation(); startTimer(timerLabel, p.seconds) }}
+            aria-label={`Start a timer for ${p.text}`}
+          >
+            ⏱ {p.text}
+          </button>
+        ),
+      )}
+      {step.uses.length > 0 && (
+        <span className="step-uses">
+          {step.uses.map(u => <span key={u}>{u}</span>)}
+        </span>
+      )}
+    </>
   )
 }
