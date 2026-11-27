@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTheme } from '../lib/theme'
-import { DrawnTick } from './Confetti'
+import { DrawnTick, useConfetti } from './Confetti'
 import { EmojiGlyph } from './Emoji'
 
 const RING_COLOURS = ['var(--sun)', 'var(--pink)', 'var(--sky)', 'var(--mint)']
@@ -11,6 +11,15 @@ export function Celebration({
   show, onDone, title = 'Shop done', message = 'Every item ticked off. Time to cook.', emoji = '🧺',
 }: { show: boolean; onDone: () => void; title?: string; message?: string; emoji?: string }) {
   const quiet = useTheme().celebration === 'flourish'
+  const confetti = useConfetti()
+  // Confetti looks add two bursts. Flourish looks don't: their burst is a drawn tick, and the card already has one.
+  useEffect(() => {
+    if (!show || quiet) return
+    confetti()
+    const t = window.setTimeout(confetti, 700)
+    return () => window.clearTimeout(t)
+    // Only when it appears, not every time the screen behind it re-renders.
+  }, [show])
   useEffect(() => {
     if (!show) return
     const t = window.setTimeout(onDone, 4200)

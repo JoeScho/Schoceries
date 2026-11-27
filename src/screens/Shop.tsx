@@ -2,7 +2,6 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Celebration } from '../components/Celebration'
 import { Check } from '../components/Check'
-import { useConfetti } from '../components/Confetti'
 import { Emoji } from '../components/Emoji'
 import { FieldTools } from '../components/FieldTools'
 import { RecipeImage } from '../components/RecipeImage'
@@ -41,7 +40,6 @@ export function Shop({
   // The item whose tick finished the shop: it ticks without animating, so only the celebration plays.
   const [finishingId, setFinishingId] = useState<string | null>(null)
   const recipeById = useMemo(() => new Map((recipes ?? []).map(r => [r.id, r])), [recipes])
-  const confetti = useConfetti()
   const [celebrating, setCelebrating] = useState(false)
   const endCelebration = useCallback(() => setCelebrating(false), [])
   // Meals with ingredients still to buy; planned meals from an earlier shop live on the Week tab only.
@@ -50,19 +48,12 @@ export function Shop({
 
   // Celebrate the moment the last item gets ticked, not when opening a list that's already done.
   const wasComplete = useRef<boolean | null>(null)
-  const celebrationTimers = useRef<number[]>([])
   useEffect(() => {
     if (!items) return
     const complete = items.length > 0 && items.every(i => i.checked)
-    if (complete && wasComplete.current === false) {
-      setCelebrating(true)
-      confetti()
-      // Not cancelled when the list updates again (the server confirming the tick), only when leaving the screen.
-      celebrationTimers.current.push(window.setTimeout(confetti, 700))
-    }
+    if (complete && wasComplete.current === false) setCelebrating(true)
     wasComplete.current = complete
-  }, [items, confetti])
-  useEffect(() => () => celebrationTimers.current.forEach(window.clearTimeout), [])
+  }, [items])
 
   const groups = useMemo(() => {
     if (!items) return []

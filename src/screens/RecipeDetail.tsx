@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Celebration } from '../components/Celebration'
-import { useConfetti } from '../components/Confetti'
 import { Emoji } from '../components/Emoji'
 import { labelColour } from '../components/LabelTabs'
 import { RecipeImage } from '../components/RecipeImage'
@@ -53,21 +52,18 @@ export function RecipeDetail({
     ].filter(g => g.rows.length)
   }, [recipe.ingredients, month])
 
-  // Ticking the last step celebrates once, after its own tick has played.
-  const confetti = useConfetti()
+  // Ticking the last step celebrates once.
   const [cooked, setCooked] = useState<string | null>(null)
+  const endCooked = useCallback(() => setCooked(null), [])
   const allDone = recipe.steps.length > 0 && done.size === recipe.steps.length
   const wasAllDone = useRef(allDone)
-  const cookedTimer = useRef<number>(undefined)
   useEffect(() => {
     if (allDone && !wasAllDone.current) {
-      const message = planEntry ? 'Every step done, and it’s ticked off on the week.' : 'Every step done. Enjoy!'
-      cookedTimer.current = window.setTimeout(() => { setCooked(message); confetti() }, 500)
+      setCooked(planEntry ? 'Every step done, and it’s ticked off on the week.' : 'Every step done. Enjoy!')
       onAllStepsDone()
     }
     wasAllDone.current = allDone
-  }, [allDone, planEntry, confetti, onAllStepsDone])
-  useEffect(() => () => window.clearTimeout(cookedTimer.current), [])
+  }, [allDone, planEntry, onAllStepsDone])
   // Screen stays on while following the steps, so it doesn't lock mid-recipe.
   useWakeLock(tab === 'steps')
   const inShop = !!planEntry && onShop
@@ -188,7 +184,7 @@ export function RecipeDetail({
         </div>
       )}
 
-      <Celebration show={!!cooked} onDone={() => setCooked(null)} title="Cooked" message={cooked ?? ''} emoji="🍽️" />
+      <Celebration show={!!cooked} onDone={endCooked} title="Cooked" message={cooked ?? ''} emoji="🍽️" />
 
       <div style={{ height: 80 }} />
       <div className="sticky-cta">
