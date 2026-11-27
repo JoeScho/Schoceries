@@ -129,7 +129,7 @@ export function Shop({
         <motion.button className="btn mint" type="submit" disabled={!text.trim()} whileTap={text.trim() ? { scale: 0.9 } : undefined} aria-label="Add">＋</motion.button>
       </form>
       <button className="btn small ghost regulars-btn" onClick={() => setRegulars(true)}>
-        <Emoji>🔁</Emoji> Weekly regulars{household.regulars.length > 0 ? ` (${household.regulars.length})` : ''}
+        <Emoji>🔁</Emoji> Weekly regulars
       </button>
 
       {total === 0 ? (
