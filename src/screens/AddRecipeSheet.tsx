@@ -9,7 +9,22 @@ import { localiseRecipe } from '../lib/localise'
 import type { Shared } from '../lib/share'
 import type { RecipeDraft } from '../types'
 
-type Mode = 'choose' | 'link' | 'caption'
+type Mode = 'choose' | 'link' | 'caption' | 'inspire'
+
+// Sites whose recipes import cleanly (they publish schema.org recipe data).
+const SITES = [
+  { name: 'BBC Good Food', url: 'https://www.bbcgoodfood.com/recipes', about: 'Thousands of tested recipes for every occasion' },
+  { name: 'Mob', url: 'https://www.mob.co.uk/recipes', about: 'Quick, modern meals' },
+  { name: 'BOSH!', url: 'https://bosh.tv/recipes', about: 'Plant-based comfort food' },
+  { name: 'Deliciously Ella', url: 'https://www.deliciouslyella.com/', about: 'Plant-based, wholesome cooking' },
+  { name: 'PlantYou', url: 'https://plantyou.com/', about: 'Simple plant-based recipes' },
+  { name: 'Eat Figs Not Pigs', url: 'https://www.eatfigsnotpigs.com/', about: 'Plant-based recipes' },
+  { name: 'The Conscious Plant Kitchen', url: 'https://www.theconsciousplantkitchen.com/', about: 'Plant-based recipes' },
+  { name: 'Kalejunkie', url: 'https://kalejunkie.com/', about: 'Healthy, colourful recipes' },
+  { name: 'Dishing Out Health', url: 'https://dishingouthealth.com/', about: 'Healthy everyday recipes' },
+  { name: 'Our Healthy Kitchen', url: 'https://ourhealthykitchen.co/', about: 'Healthy recipes' },
+  { name: 'Munching with Mariyah', url: 'https://munchingwithmariyah.com/', about: 'Easy recipes with big flavour' },
+]
 
 const EMPTY: RecipeDraft = { title: '', image: null, sourceUrl: null, servings: 4, ingredients: [], steps: [], labels: [] }
 
@@ -87,6 +102,7 @@ export function AddRecipeSheet({
                 { m: 'link' as const, e: '🔗', t: 'From a website', s: 'Paste a recipe link', c: 'var(--sky)' },
                 { m: 'caption' as const, e: '📸', t: 'From Instagram', s: 'Paste the caption text', c: 'var(--pink)' },
                 { m: 'manual' as const, e: '✍️', t: 'Write it myself', s: 'Type ingredients and steps', c: 'var(--mint)' },
+                { m: 'inspire' as const, e: '💡', t: 'Looking for inspiration', s: 'Browse recipe sites', c: 'var(--orange)' },
               ].map((o, i) => (
                 <motion.button
                   key={o.m}
@@ -103,6 +119,28 @@ export function AddRecipeSheet({
                 </motion.button>
               ))}
             </div>
+          </motion.div>
+        )}
+
+        {mode === 'inspire' && (
+          <motion.div key="inspire" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }}>
+            <button className="text-btn" onClick={() => setMode('choose')}>← Back</button>
+            <h2 style={{ marginTop: 6 }}><Emoji>💡</Emoji> Looking for inspiration</h2>
+            <p className="subtle" style={{ marginTop: -8 }}>
+              These sites import cleanly. Found one you like? Share it to Schoceries, or copy its link and come back to paste it.
+            </p>
+            <div className="site-list">
+              {SITES.map(site => (
+                <a key={site.name} className="site" href={site.url} target="_blank" rel="noreferrer">
+                  <span>
+                    <strong>{site.name}</strong>
+                    <small>{site.about}</small>
+                  </span>
+                  <span aria-hidden>↗</span>
+                </a>
+              ))}
+            </div>
+            <button className="btn block" style={{ marginTop: 16 }} onClick={() => setMode('link')}>Paste a recipe link</button>
           </motion.div>
         )}
 
