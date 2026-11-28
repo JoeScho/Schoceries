@@ -186,10 +186,12 @@ export function Shop({
         <LayoutGroup>
           {toBuy.map(group => aisle(group, 'buy'))}
           {ticked.length > 0 && (
-            <motion.div className="ticked-list" layout>
-              <motion.h3 layout style={{ margin: '22px 0 10px 4px' }}>Ticked ({done})</motion.h3>
-              {ticked.map(group => aisle(group, 'ticked'))}
-            </motion.div>
+            <>
+              <motion.hr className="ticked-divider" layout />
+              <motion.div className="ticked-list" layout aria-label="Ticked items">
+                {ticked.map(group => aisle(group, 'ticked'))}
+              </motion.div>
+            </>
           )}
         </LayoutGroup>
       )}
