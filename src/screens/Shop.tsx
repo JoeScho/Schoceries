@@ -55,17 +55,61 @@ export function Shop({
     wasComplete.current = complete
   }, [items])
 
-  const groups = useMemo(() => {
-    if (!items) return []
-    return CATEGORIES.map(cat => ({
+  // Items still to buy come first, by aisle; ticked ones move to their own list below, also by aisle.
+  const [toBuy, ticked] = useMemo(() => {
+    const byAisle = (list: ShopItem[]) => CATEGORIES.map(cat => ({
       cat,
-      items: items
+      items: list
         .filter(i => (CATEGORY_BY_ID[i.category] ? i.category : 'misc') === cat.id)
-        .sort((a, b) => Number(a.checked) - Number(b.checked) || a.name.localeCompare(b.name)),
+        .sort((a, b) => a.name.localeCompare(b.name)),
     })).filter(g => g.items.length > 0)
+    return [byAisle((items ?? []).filter(i => !i.checked)), byAisle((items ?? []).filter(i => i.checked))]
   }, [items])
 
   if (!items) return <div className="screen"><Loading /></div>
+
+  // Every tick says what was ticked, with an Undo, since it's easy to tap the wrong line.
+  const toggle = (item: ShopItem) => {
+    const ticking = !item.checked
+    const finishing = ticking && items.every(i => i.checked || i.id === item.id)
+    setFinishingId(finishing ? item.id : null)
+    setChecked(household.id, item.id, ticking)
+    if (ticking) toast(`Ticked ${item.name}`, { label: 'Undo', onClick: () => setChecked(household.id, item.id, false) })
+  }
+
+  // A plain function, not a component, so React keeps each aisle (and its animations) between renders.
+  const aisle = ({ cat, items: list }: { cat: (typeof CATEGORIES)[number]; items: ShopItem[] }, section: string) => (
+    <motion.section className="cat" key={`${section}-${cat.id}`} layout>
+      <motion.div className="cat-head" style={{ '--cat': cat.color } as CSSProperties} layout>
+        <Emoji>{cat.emoji}</Emoji> {cat.label}
+        <span className="count">{list.length}</span>
+      </motion.div>
+      <motion.div className="items" layout>
+        <AnimatePresence initial={false}>
+          {list.map(item => {
+            const qty = totalQty(item)
+            return (
+              <motion.div
+                key={item.id}
+                layout
+                className={`item ${item.checked ? 'checked' : ''}`}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0, x: 60 }}
+                transition={{ type: 'spring', damping: 26, stiffness: 300 }}
+                onClick={() => toggle(item)}
+              >
+                <Check on={item.checked} instant={item.id === finishingId} />
+                <span className="name">{item.name}</span>
+                {qty !== null && <span className="qty">{formatQty(qty, item.unit)}</span>}
+                <button className="more" aria-label="Item options" onClick={e => { e.stopPropagation(); setEditing(item) }}>⋯</button>
+              </motion.div>
+            )
+          })}
+        </AnimatePresence>
+      </motion.div>
+    </motion.section>
+  )
 
   const done = items.filter(i => i.checked).length
   const total = items.length
@@ -140,42 +184,13 @@ export function Shop({
         </motion.div>
       ) : (
         <LayoutGroup>
-          {groups.map(({ cat, items: list }) => (
-            <motion.section className="cat" key={cat.id} layout>
-              <motion.div className="cat-head" style={{ '--cat': cat.color } as CSSProperties} layout>
-                <Emoji>{cat.emoji}</Emoji> {cat.label}
-                <span className="count">{list.filter(i => !i.checked).length}</span>
-              </motion.div>
-              <motion.div className="items" layout>
-                <AnimatePresence initial={false}>
-                  {list.map(item => {
-                    const qty = totalQty(item)
-                    return (
-                      <motion.div
-                        key={item.id}
-                        layout
-                        className={`item ${item.checked ? 'checked' : ''}`}
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0, x: 60 }}
-                        transition={{ type: 'spring', damping: 26, stiffness: 300 }}
-                        onClick={() => {
-                          const finishing = !item.checked && items.every(i => i.checked || i.id === item.id)
-                          setFinishingId(finishing ? item.id : null)
-                          setChecked(household.id, item.id, !item.checked)
-                        }}
-                      >
-                        <Check on={item.checked} instant={item.id === finishingId} />
-                        <span className="name">{item.name}</span>
-                        {qty !== null && <span className="qty">{formatQty(qty, item.unit)}</span>}
-                        <button className="more" aria-label="Item options" onClick={e => { e.stopPropagation(); setEditing(item) }}>⋯</button>
-                      </motion.div>
-                    )
-                  })}
-                </AnimatePresence>
-              </motion.div>
-            </motion.section>
-          ))}
+          {toBuy.map(group => aisle(group, 'buy'))}
+          {ticked.length > 0 && (
+            <motion.div className="ticked-list" layout>
+              <motion.h3 layout style={{ margin: '22px 0 10px 4px' }}>Ticked ({done})</motion.h3>
+              {ticked.map(group => aisle(group, 'ticked'))}
+            </motion.div>
+          )}
         </LayoutGroup>
       )}
 

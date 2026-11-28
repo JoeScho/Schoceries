@@ -134,6 +134,7 @@ label.field > span { display: block; font-weight: var(--w-strong); font-size: 14
 .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--primary-edge); }
 .btn:disabled { opacity: 0.5; }
 .regulars-btn { display: block; margin: -6px 0 16px; }
+.ticked-list .cat-head { opacity: 0.6; }
 .section-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; color: inherit; }
 .section-toggle h3 { margin: 0; }
 .section-toggle .chevron { font-size: 18px; color: var(--ink-soft); }

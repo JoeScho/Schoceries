@@ -52,6 +52,16 @@ export function RecipeDetail({
     ].filter(g => g.rows.length)
   }, [recipe.ingredients, month])
 
+  // Ticking a step off brings the next one still to do into view.
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([])
+  const toggleStep = (i: number) => {
+    const ticking = !done.has(i)
+    setDone(d => { const n = new Set(d); ticking ? n.add(i) : n.delete(i); return n })
+    if (!ticking) return
+    const next = recipe.steps.findIndex((_, j) => j > i && !done.has(j))
+    if (next >= 0) window.setTimeout(() => stepRefs.current[next]?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120)
+  }
+
   // Ticking the last step celebrates once.
   const [cooked, setCooked] = useState<string | null>(null)
   const endCooked = useCallback(() => setCooked(null), [])
@@ -161,8 +171,9 @@ export function RecipeDetail({
             {recipe.steps.map((s, i) => (
               <motion.li
                 key={i}
+                ref={el => { stepRefs.current[i] = el }}
                 className={done.has(i) ? 'done' : ''}
-                onClick={() => setDone(d => { const n = new Set(d); n.has(i) ? n.delete(i) : n.add(i); return n })}
+                onClick={() => toggleStep(i)}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: done.has(i) ? 0.45 : 1, y: 0 }}
                 transition={{ delay: i * 0.04 }}
