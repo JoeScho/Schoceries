@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
+import type { InspirationSite } from './lib/sites'
 
 export interface Household {
   id: string
@@ -8,6 +9,7 @@ export interface Household {
   memberEmails: string[]
   staples: string[]
   regulars: string[] // bought every week, e.g. "bananas"
+  inspirationSites: InspirationSite[]
   categoryOverrides: Record<string, string>
   recipeLabels: string[]
 }

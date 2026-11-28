@@ -215,6 +215,7 @@ function SignedIn({ user, household }: { user: User; household: Household }) {
       <AddRecipeSheet
         open={adding}
         shared={shared}
+        sites={household.inspirationSites}
         onClose={() => { setAdding(false); setShared(null); clearShare() }}
         onDraft={(draft, warning) => {
           // A recipe added while a label tab is open starts with that label; otherwise the time and labels are guessed.

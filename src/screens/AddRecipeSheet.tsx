@@ -7,30 +7,23 @@ import { importFromUrl } from '../data/recipes'
 import { parseCaption } from '../lib/caption'
 import { localiseRecipe } from '../lib/localise'
 import type { Shared } from '../lib/share'
+import { hostOf, type InspirationSite } from '../lib/sites'
 import type { RecipeDraft } from '../types'
 
 type Mode = 'choose' | 'link' | 'caption' | 'inspire'
 
-// Sites whose recipes import cleanly (they publish schema.org recipe data).
-const SITES = [
-  { name: 'BBC Good Food', url: 'https://www.bbcgoodfood.com/recipes', about: 'Thousands of tested recipes for every occasion' },
-  { name: 'Mob', url: 'https://www.mob.co.uk/recipes', about: 'Quick, modern meals' },
-  { name: 'BOSH!', url: 'https://bosh.tv/recipes', about: 'Plant-based comfort food' },
-  { name: 'Deliciously Ella', url: 'https://www.deliciouslyella.com/', about: 'Plant-based, wholesome cooking' },
-  { name: 'PlantYou', url: 'https://plantyou.com/', about: 'Simple plant-based recipes' },
-  { name: 'Eat Figs Not Pigs', url: 'https://www.eatfigsnotpigs.com/', about: 'Plant-based recipes' },
-  { name: 'The Conscious Plant Kitchen', url: 'https://www.theconsciousplantkitchen.com/', about: 'Plant-based recipes' },
-  { name: 'Kalejunkie', url: 'https://kalejunkie.com/', about: 'Healthy, colourful recipes' },
-  { name: 'Dishing Out Health', url: 'https://dishingouthealth.com/', about: 'Healthy everyday recipes' },
-  { name: 'Our Healthy Kitchen', url: 'https://ourhealthykitchen.co/', about: 'Healthy recipes' },
-  { name: 'Munching with Mariyah', url: 'https://munchingwithmariyah.com/', about: 'Easy recipes with big flavour' },
-]
 
 const EMPTY: RecipeDraft = { title: '', image: null, sourceUrl: null, servings: 4, ingredients: [], steps: [], labels: [] }
 
 export function AddRecipeSheet({
-  open, shared, onClose, onDraft,
-}: { open: boolean; shared: Shared | null; onClose: () => void; onDraft: (draft: RecipeDraft, warning?: string) => void }) {
+  open, shared, sites, onClose, onDraft,
+}: {
+  open: boolean
+  shared: Shared | null
+  sites: InspirationSite[]
+  onClose: () => void
+  onDraft: (draft: RecipeDraft, warning?: string) => void
+}) {
   const [mode, setMode] = useState<Mode>('choose')
   const [url, setUrl] = useState('')
   const [caption, setCaption] = useState('')
@@ -127,14 +120,15 @@ export function AddRecipeSheet({
             <button className="text-btn" onClick={() => setMode('choose')}>← Back</button>
             <h2 style={{ marginTop: 6 }}><Emoji>💡</Emoji> Looking for inspiration</h2>
             <p className="subtle" style={{ marginTop: -8 }}>
-              These sites import cleanly. Found one you like? Share it to Schoceries, or copy its link and come back to paste it.
+              Found one you like? Share it to Schoceries, or copy its link and come back to paste it. You can change this list in Settings.
             </p>
+            {sites.length === 0 && <p className="subtle" style={{ textAlign: 'center' }}>No sites yet. Add some in Settings.</p>}
             <div className="site-list">
-              {SITES.map(site => (
-                <a key={site.name} className="site" href={site.url} target="_blank" rel="noreferrer">
+              {sites.map(site => (
+                <a key={site.url} className="site" href={site.url} target="_blank" rel="noreferrer">
                   <span>
                     <strong>{site.name}</strong>
-                    <small>{site.about}</small>
+                    <small>{site.about ?? hostOf(site.url)}</small>
                   </span>
                   <span aria-hidden>↗</span>
                 </a>

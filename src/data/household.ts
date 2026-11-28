@@ -4,6 +4,7 @@ import {
   addDoc, arrayRemove, arrayUnion, collection, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase'
+import { DEFAULT_SITES, type InspirationSite } from '../lib/sites'
 import type { Household } from '../types'
 
 export const DEFAULT_LABELS = ['Breakfast', 'Lunch', 'Dinner', 'Special occasions']
@@ -79,6 +80,8 @@ export function useHousehold(user: User | null | undefined) {
           memberEmails: d.memberEmails ?? [],
           staples: d.staples ?? [],
           regulars: d.regulars ?? [],
+          // Households that haven't edited the list get the suggested sites.
+          inspirationSites: d.inspirationSites ?? DEFAULT_SITES,
           categoryOverrides: d.categoryOverrides ?? {},
           // Households created before labels existed get the defaults.
           recipeLabels: d.recipeLabels ?? DEFAULT_LABELS,
@@ -119,5 +122,7 @@ export const addRegular = (h: Household, text: string) => updateDoc(hRef(h.id), 
 export const removeRegular = (h: Household, text: string) => updateDoc(hRef(h.id), { regulars: arrayRemove(text) })
 export const setCategoryOverride = (h: Household, name: string, category: string) =>
   updateDoc(hRef(h.id), new FieldPath('categoryOverrides', name), category)
+
+export const setInspirationSites = (h: Household, sites: InspirationSite[]) => updateDoc(hRef(h.id), { inspirationSites: sites })
 
 export const setRecipeLabels = (h: Household, labels: string[]) => updateDoc(hRef(h.id), { recipeLabels: labels })

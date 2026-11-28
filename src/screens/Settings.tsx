@@ -7,10 +7,11 @@ import { FieldTools } from '../components/FieldTools'
 import { useToast } from '../components/Toast'
 import { restoreRecipes, tidyAllRecipes } from '../data/recipes'
 import {
-  addMember, addStaple, removeMember, removeStaple, renameHousehold, switchHousehold,
+  addMember, addStaple, removeMember, removeStaple, renameHousehold, setInspirationSites, switchHousehold,
 } from '../data/household'
 import { isIos, isStandalone, useInstallPrompt } from '../lib/install'
 import { normaliseName } from '../lib/ingredients'
+import { DEFAULT_SITES, hostOf, siteFromInput } from '../lib/sites'
 import { setTheme, THEMES, useTheme } from '../lib/theme'
 import type { Household, Recipe } from '../types'
 
@@ -29,6 +30,11 @@ export function Settings({
   const [name, setName] = useState(household.name)
   const [tidying, setTidying] = useState(false)
   const [staplesOpen, setStaplesOpen] = useState(false)
+  const [sitesOpen, setSitesOpen] = useState(false)
+  const [siteName, setSiteName] = useState('')
+  const [siteUrl, setSiteUrl] = useState('')
+  const sites = household.inspirationSites
+  const sitesAreDefault = JSON.stringify(sites) === JSON.stringify(DEFAULT_SITES)
   const isOwner = household.ownerUid === user.uid
   const me = (user.email ?? '').toLowerCase()
 
@@ -59,6 +65,22 @@ export function Settings({
     } finally {
       setTidying(false)
     }
+  }
+
+  const addSite = async () => {
+    const site = siteFromInput(siteName, siteUrl)
+    if (!site) { toast('That doesn’t look like a web address'); return }
+    if (sites.some(s => s.url === site.url)) { toast(`${site.name} is already on the list`); return }
+    setSiteName('')
+    setSiteUrl('')
+    await setInspirationSites(household, [...sites, site])
+  }
+
+  const removeSite = async (url: string) => {
+    const before = sites
+    const gone = sites.find(s => s.url === url)
+    await setInspirationSites(household, sites.filter(s => s.url !== url))
+    toast(`Removed ${gone?.name ?? 'site'}`, { label: 'Undo', onClick: () => setInspirationSites(household, before) })
   }
 
   const addStapleItem = async () => {
@@ -186,6 +208,51 @@ export function Settings({
                   ))}
                 </AnimatePresence>
               </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <div className="card section">
+        <button className="section-toggle" onClick={() => setSitesOpen(o => !o)} aria-expanded={sitesOpen}>
+          <h3><Emoji>💡</Emoji> Inspiration sites <span className="subtle" style={{ fontSize: 14 }}>({sites.length})</span></h3>
+          <motion.span className="chevron" animate={{ rotate: sitesOpen ? 180 : 0 }} aria-hidden>▾</motion.span>
+        </button>
+        <AnimatePresence initial={false}>
+          {sitesOpen && (
+            <motion.div
+              key="sites"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              style={{ overflow: 'hidden' }}
+            >
+              <p className="subtle" style={{ marginTop: 6 }}>The sites listed under “Looking for inspiration” when adding a recipe. Sites with a recipe card import best.</p>
+              <div className="site-list" style={{ marginBottom: 12 }}>
+                <AnimatePresence initial={false}>
+                  {sites.map(site => (
+                    <motion.div key={site.url} className="site" layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+                      <span style={{ minWidth: 0 }}>
+                        <strong>{site.name}</strong>
+                        <small>{hostOf(site.url)}</small>
+                      </span>
+                      <button className="text-btn" aria-label={`Remove ${site.name}`} onClick={() => removeSite(site.url)}>✕</button>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+              <form onSubmit={e => { e.preventDefault(); addSite() }}>
+                <input placeholder="Name, e.g. Mob" value={siteName} onChange={e => setSiteName(e.target.value)} style={{ marginBottom: 8 }} />
+                <div className="add-item" style={{ marginBottom: 6 }}>
+                  <input type="url" inputMode="url" placeholder="Web address, e.g. mob.co.uk" value={siteUrl} onChange={e => setSiteUrl(e.target.value)} />
+                  <button className="btn small mint" type="submit" disabled={!siteUrl.trim()}>Add</button>
+                </div>
+              </form>
+              {!sitesAreDefault && (
+                <button className="text-btn" onClick={() => confirm('Go back to the suggested sites? Your changes to this list will be lost.') && setInspirationSites(household, DEFAULT_SITES)}>
+                  Use the suggested sites
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
