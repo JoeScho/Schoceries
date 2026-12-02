@@ -5,7 +5,8 @@ import { ALL, LabelTabs, labelColour } from '../components/LabelTabs'
 import { RecipeImage } from '../components/RecipeImage'
 import { ScoreBar } from '../components/ScoreBar'
 import { SettingsButton } from '../components/SettingsButton'
-import { loadRecipeOrder, orderRecipes, RECIPE_ORDERS, saveRecipeOrder, type RecipeOrder } from '../lib/recipeOrder'
+import { availableOrders, effectiveOrder, loadRecipeOrder, orderRecipes, saveRecipeOrder, type RecipeOrder } from '../lib/recipeOrder'
+import { useScales } from '../lib/scales'
 import { raLabel, raScore } from '../lib/raScore'
 import { currentMonth, scoreLabel, scoreRecipe } from '../lib/seasons'
 import { formatMinutes } from '../lib/time'
@@ -27,7 +28,9 @@ export function Recipes({
   settingsAlert: boolean
 }) {
   const [search, setSearch] = useState('')
-  const [order, setOrder] = useState<RecipeOrder>(loadRecipeOrder)
+  const [savedOrder, setOrder] = useState<RecipeOrder>(loadRecipeOrder)
+  const shownScales = useScales()
+  const order = effectiveOrder(savedOrder, shownScales)
   const [month] = useState(currentMonth)
   const chooseOrder = (next: RecipeOrder) => { setOrder(next); saveRecipeOrder(next) }
   const inShop = useMemo(() => new Set(shopMeals.filter(p => !p.cooked).map(p => p.recipeId)), [shopMeals])
@@ -78,7 +81,7 @@ export function Recipes({
         <label className="order-by">
           <span>Order by</span>
           <select value={order} onChange={e => chooseOrder(e.target.value as RecipeOrder)}>
-            {RECIPE_ORDERS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {availableOrders(shownScales).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
       )}

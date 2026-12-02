@@ -2,6 +2,7 @@
 
 import type { PlanEntry, Recipe } from '../types'
 import { raScore, type RaScore } from './raScore'
+import type { Scale } from './scales'
 import { scoreRecipe, type RecipeScore } from './seasons'
 
 export type RecipeOrder = 'alphabetical' | 'most-used' | 'sustainability' | 'ra-friendly' | 'recent' | 'quickest'
@@ -14,6 +15,16 @@ export const RECIPE_ORDERS: { value: RecipeOrder; label: string }[] = [
   { value: 'recent', label: 'Recently added' },
   { value: 'quickest', label: 'Quickest first' },
 ]
+
+// The orders on offer: a scale switched off in Settings takes its order with it.
+export function availableOrders(shown: Scale[]): { value: RecipeOrder; label: string }[] {
+  return RECIPE_ORDERS.filter(o => (o.value !== 'sustainability' && o.value !== 'ra-friendly') || shown.includes(o.value))
+}
+
+// A saved order whose scale has since been hidden falls back to alphabetical (and comes back if it's shown again).
+export function effectiveOrder(order: RecipeOrder, shown: Scale[]): RecipeOrder {
+  return availableOrders(shown).some(o => o.value === order) ? order : 'alphabetical'
+}
 
 const byTitle = (a: Recipe, b: Recipe) => a.title.localeCompare(b.title, 'en-GB', { sensitivity: 'base', numeric: true })
 

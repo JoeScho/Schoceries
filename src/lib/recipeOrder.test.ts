@@ -1,7 +1,7 @@
 import type { Timestamp } from 'firebase/firestore'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PlanEntry, Recipe } from '../types'
-import { loadRecipeOrder, orderRecipes, RECIPE_ORDERS, saveRecipeOrder } from './recipeOrder'
+import { availableOrders, effectiveOrder, loadRecipeOrder, orderRecipes, RECIPE_ORDERS, saveRecipeOrder } from './recipeOrder'
 
 const recipe = (id: string, title: string, extra: Partial<Recipe> = {}): Recipe => ({
   id, title, image: null, sourceUrl: null, servings: null, ingredients: [], steps: [], labels: [], createdBy: 'u', ...extra,
@@ -139,5 +139,17 @@ describe('remembered order', () => {
   it('saving does not throw when storage throws', () => {
     stub(() => null, () => { throw new Error('full') })
     expect(() => saveRecipeOrder('recent')).not.toThrow()
+  })
+})
+
+describe('availableOrders', () => {
+  it('drops the order for a hidden scale', () => {
+    expect(availableOrders(['sustainability']).map(o => o.value)).not.toContain('ra-friendly')
+    expect(availableOrders([]).map(o => o.value)).toEqual(['alphabetical', 'most-used', 'recent', 'quickest'])
+  })
+  it('falls back to alphabetical when the saved order is hidden', () => {
+    expect(effectiveOrder('ra-friendly', ['sustainability'])).toBe('alphabetical')
+    expect(effectiveOrder('ra-friendly', ['ra-friendly'])).toBe('ra-friendly')
+    expect(effectiveOrder('quickest', [])).toBe('quickest')
   })
 })

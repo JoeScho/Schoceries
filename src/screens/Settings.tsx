@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { signOut, type User } from 'firebase/auth'
 import { auth } from '../firebase'
+import { Check } from '../components/Check'
 import { Emoji } from '../components/Emoji'
 import { FieldTools } from '../components/FieldTools'
 import { useToast } from '../components/Toast'
@@ -12,6 +13,7 @@ import {
 import { isIos, isStandalone, useInstallPrompt } from '../lib/install'
 import { normaliseName } from '../lib/ingredients'
 import { DEFAULT_SITES, hostOf, siteFromInput } from '../lib/sites'
+import { SCALES, setScaleShown, useScales } from '../lib/scales'
 import { setTheme, THEMES, useTheme } from '../lib/theme'
 import type { Household, Recipe } from '../types'
 
@@ -24,6 +26,7 @@ export function Settings({
 }: { user: User; household: Household; invites: Invite[]; recipes: Recipe[] | null; onBack: () => void }) {
   const toast = useToast()
   const theme = useTheme()
+  const scales = useScales()
   const { available, install } = useInstallPrompt()
   const [email, setEmail] = useState('')
   const [staple, setStaple] = useState('')
@@ -142,6 +145,20 @@ export function Settings({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="card section">
+        <h3 style={{ marginBottom: 6 }}><Emoji>📊</Emoji> Recipe scores</h3>
+        <p className="subtle" style={{ marginTop: 0 }}>Which scores show on recipes and in Order by, on this device only.</p>
+        {SCALES.map(s => {
+          const on = scales.includes(s.value)
+          return (
+            <button key={s.value} className="scale-choice" role="switch" aria-checked={on} onClick={() => setScaleShown(s.value, !on)}>
+              <Check on={on} />
+              <span>{s.label}<small>{s.blurb}</small></span>
+            </button>
+          )
+        })}
       </div>
 
       <div className="card section">

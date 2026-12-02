@@ -10,6 +10,7 @@ import { CATEGORY_BY_ID, categorise } from '../lib/categories'
 import { parseIngredient } from '../lib/ingredients'
 import { isStaple } from '../lib/list'
 import { raLabel, raScore } from '../lib/raScore'
+import { useScales } from '../lib/scales'
 import { classifyIngredient, currentMonth, scoreLabel, scoreRecipe, STATUS_LABEL } from '../lib/seasons'
 import { annotateSteps, shortIngredient, type AnnotatedStep } from '../lib/stepParts'
 import { formatMinutes } from '../lib/time'
@@ -45,6 +46,8 @@ export function RecipeDetail({
   const [month] = useState(currentMonth)
   const score = scoreRecipe(recipe.ingredients, month)
   const ra = useMemo(() => raScore(recipe.ingredients), [recipe.ingredients])
+  const [raOpen, setRaOpen] = useState(false)
+  const scales = useScales()
   const annotated = useMemo(() => annotateSteps(recipe.ingredients, recipe.steps), [recipe.ingredients, recipe.steps])
   // In-season ingredients get their own heading; the rest keep their order below.
   const ingredientGroups = useMemo(() => {
@@ -143,17 +146,28 @@ export function RecipeDetail({
         {tab === 'ingredients' ? (
           <motion.ul key="ing" className="ing-list" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
             {recipe.ingredients.length === 0 && <p className="subtle">No ingredients yet.</p>}
-            {recipe.ingredients.length > 0 && (
+            {recipe.ingredients.length > 0 && scales.includes('sustainability') && (
               <li className="score-row">
                 <ScoreBar value={score.score} label={scoreLabel(score)} inline />
                 <span className="subtle">{scoreLabel(score)}</span>
               </li>
             )}
-            {recipe.ingredients.length > 0 && (
+            {recipe.ingredients.length > 0 && scales.includes('ra-friendly') && (
               <li className="score-row">
-                <ScoreBar value={ra.score / 10} label={raLabel(ra)} inline />
-                <span className="subtle">{raLabel(ra)}</span>
-                {ra.scored && (
+                {/* Tapping the score shows what helped and what counted against it. */}
+                <button
+                  className="ra-toggle"
+                  onClick={() => setRaOpen(o => !o)}
+                  aria-expanded={raOpen}
+                  disabled={!ra.scored}
+                >
+                  <ScoreBar value={ra.score / 10} label={raLabel(ra)} inline />
+                  <span className="subtle">
+                    {raLabel(ra)}
+                    {ra.scored && <span className="ra-chevron" aria-hidden>{raOpen ? '▴' : '▾'}</span>}
+                  </span>
+                </button>
+                {raOpen && ra.scored && (
                   <span className="ra-why">
                     {ra.helps.length > 0 && <>Helps: {ra.helps.join(', ')}. </>}
                     {ra.hurts.length > 0 && <>Counts against: {ra.hurts.join(', ')}. </>}
