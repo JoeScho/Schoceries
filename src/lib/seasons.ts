@@ -149,24 +149,27 @@ const CREDIT: Record<ProduceStatus, number> = { 'in-season': 1, imported: 0.5, '
 export interface RecipeScore {
   score: number // 0-1, unrounded
   scored: number // distinct fresh produce counted
+  byStatus: Record<ProduceStatus, string[]> // produce names, for explaining the score
 }
 
 // Each produce counts once, whatever the quantity: ingredient lines are free
 // text, so weighting a squeeze of lemon against a kilo of leeks isn't reliable.
 export function scoreRecipe(ingredients: string[], month: number): RecipeScore {
-  const credits = new Map<string, number>()
+  const statuses = new Map<string, ProduceStatus>()
   for (const line of ingredients) {
     const match = classifyIngredient(line, month)
-    if (match) credits.set(match.id, CREDIT[match.status])
+    if (match) statuses.set(match.id, match.status)
   }
+  const byStatus: Record<ProduceStatus, string[]> = { 'in-season': [], 'out-of-season': [], imported: [] }
+  for (const [id, status] of statuses) byStatus[status].push(id.replace(/-/g, ' '))
   // Nothing to judge counts as a full score rather than a bad one.
-  if (credits.size === 0) return { score: 1, scored: 0 }
+  if (statuses.size === 0) return { score: 1, scored: 0, byStatus }
   let total = 0
-  for (const c of credits.values()) total += c
-  return { score: total / credits.size, scored: credits.size }
+  for (const status of statuses.values()) total += CREDIT[status]
+  return { score: total / statuses.size, scored: statuses.size, byStatus }
 }
 
-export function scoreLabel(s: RecipeScore): string {
+export function scoreLabel(s: Pick<RecipeScore, 'score' | 'scored'>): string {
   return s.scored === 0 ? 'No fresh produce' : `${Math.round(s.score * 100)}% sustainable`
 }
 

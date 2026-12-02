@@ -76,17 +76,22 @@ describe('scoreRecipe', () => {
     expect(scoreRecipe(greek, 8).score).toBe(1)
   })
 
+  it('lists which produce was in season, out of season or imported', () => {
+    expect(scoreRecipe(traybake, 11).byStatus).toEqual({ 'in-season': ['leek', 'potato'], 'out-of-season': [], imported: ['lemon'] })
+    expect(scoreRecipe(['1 onion', '2 courgettes'], 11).byStatus['out-of-season']).toEqual(['courgette'])
+  })
+
   it('gives a full score when there is no fresh produce', () => {
-    expect(scoreRecipe(carbonara, 11)).toEqual({ score: 1, scored: 0 })
-    expect(scoreRecipe([], 11)).toEqual({ score: 1, scored: 0 })
+    expect(scoreRecipe(carbonara, 11)).toMatchObject({ score: 1, scored: 0 })
+    expect(scoreRecipe([], 11)).toMatchObject({ score: 1, scored: 0 })
   })
 
   it('counts each produce once however often it appears', () => {
-    expect(scoreRecipe(['1 onion', '2 red onions', '2 courgettes'], 11)).toEqual({ score: 0.5, scored: 2 })
+    expect(scoreRecipe(['1 onion', '2 red onions', '2 courgettes'], 11)).toMatchObject({ score: 0.5, scored: 2 })
   })
 
   it('ignores produce it does not recognise', () => {
-    expect(scoreRecipe(['1 dragon fruit', '1 leek'], 11)).toEqual({ score: 1, scored: 1 })
+    expect(scoreRecipe(['1 dragon fruit', '1 leek'], 11)).toMatchObject({ score: 1, scored: 1 })
   })
 })
 

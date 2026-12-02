@@ -47,6 +47,7 @@ export function RecipeDetail({
   const score = scoreRecipe(recipe.ingredients, month)
   const ra = useMemo(() => raScore(recipe.ingredients), [recipe.ingredients])
   const [raOpen, setRaOpen] = useState(false)
+  const [sustainOpen, setSustainOpen] = useState(false)
   const scales = useScales()
   const annotated = useMemo(() => annotateSteps(recipe.ingredients, recipe.steps), [recipe.ingredients, recipe.steps])
   // In-season ingredients get their own heading; the rest keep their order below.
@@ -148,15 +149,34 @@ export function RecipeDetail({
             {recipe.ingredients.length === 0 && <p className="subtle">No ingredients yet.</p>}
             {recipe.ingredients.length > 0 && scales.includes('sustainability') && (
               <li className="score-row">
-                <ScoreBar value={score.score} label={scoreLabel(score)} inline />
-                <span className="subtle">{scoreLabel(score)}</span>
+                {/* Tapping the score shows which produce was in season, out of season or imported. */}
+                <button
+                  className="score-toggle"
+                  onClick={() => setSustainOpen(o => !o)}
+                  aria-expanded={sustainOpen}
+                  disabled={!score.scored}
+                >
+                  <ScoreBar value={score.score} label={scoreLabel(score)} inline />
+                  <span className="subtle">
+                    {scoreLabel(score)}
+                    {score.scored > 0 && <span className="score-chevron" aria-hidden>{sustainOpen ? '▴' : '▾'}</span>}
+                  </span>
+                </button>
+                {sustainOpen && score.scored > 0 && (
+                  <span className="score-why">
+                    {score.byStatus['in-season'].length > 0 && <>British and in season: {score.byStatus['in-season'].join(', ')}. </>}
+                    {score.byStatus.imported.length > 0 && <>Imported: {score.byStatus.imported.join(', ')}. </>}
+                    {score.byStatus['out-of-season'].length > 0 && <>Out of season here: {score.byStatus['out-of-season'].join(', ')}. </>}
+                    In-season produce counts in full, imports count half and out-of-season produce counts nothing.
+                  </span>
+                )}
               </li>
             )}
             {recipe.ingredients.length > 0 && scales.includes('ra-friendly') && (
               <li className="score-row">
                 {/* Tapping the score shows what helped and what counted against it. */}
                 <button
-                  className="ra-toggle"
+                  className="score-toggle"
                   onClick={() => setRaOpen(o => !o)}
                   aria-expanded={raOpen}
                   disabled={!ra.scored}
@@ -164,11 +184,11 @@ export function RecipeDetail({
                   <ScoreBar value={ra.score / 10} label={raLabel(ra)} inline />
                   <span className="subtle">
                     {raLabel(ra)}
-                    {ra.scored && <span className="ra-chevron" aria-hidden>{raOpen ? '▴' : '▾'}</span>}
+                    {ra.scored && <span className="score-chevron" aria-hidden>{raOpen ? '▴' : '▾'}</span>}
                   </span>
                 </button>
                 {raOpen && ra.scored && (
-                  <span className="ra-why">
+                  <span className="score-why">
                     {ra.helps.length > 0 && <>Helps: {ra.helps.join(', ')}. </>}
                     {ra.hurts.length > 0 && <>Counts against: {ra.hurts.join(', ')}. </>}
                     A rough guide based on Mediterranean-style eating.

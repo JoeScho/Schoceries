@@ -38,7 +38,7 @@ function byRank(recipes: Recipe[], rank: (r: Recipe) => number): Recipe[] {
 export function orderRecipes(
   recipes: Recipe[],
   order: RecipeOrder,
-  ctx: { plan: PlanEntry[]; month: number; scores?: Map<string, RecipeScore>; raScores?: Map<string, RaScore> },
+  ctx: { plan: PlanEntry[]; month: number; scores?: Map<string, Pick<RecipeScore, 'score' | 'scored'>>; raScores?: Map<string, RaScore> },
 ): Recipe[] {
   switch (order) {
     case 'most-used': {
