@@ -16,6 +16,9 @@ import { startTimer } from '../lib/timers'
 import { useWakeLock } from '../lib/wakeLock'
 import type { Household, PlanEntry, Recipe } from '../types'
 
+// The food diary app (a separate site on the same Firebase project). Unset hides the button.
+const DIARY_URL = (import.meta.env.VITE_DIARY_URL as string | undefined)?.replace(/\/$/, '')
+
 const STEP_COLOURS = ['var(--coral)', 'var(--grape)', 'var(--sky)', 'var(--mint)', 'var(--orange)', 'var(--pink)']
 
 export function RecipeDetail({
@@ -116,6 +119,11 @@ export function RecipeDetail({
         {recipe.servings && <span className="chip"><Emoji>🍽️</Emoji> Serves {recipe.servings}</span>}
         {recipe.totalTime ? <span className="chip"><Emoji>⏱️</Emoji> {formatMinutes(recipe.totalTime)}</span> : null}
         {host && <a className="chip" href={recipe.sourceUrl!} target="_blank" rel="noreferrer"><Emoji>🔗</Emoji> {host}</a>}
+        {DIARY_URL && (
+          <a className="chip" href={`${DIARY_URL}/log?recipe=${encodeURIComponent(recipe.id)}`} target="_blank" rel="noreferrer">
+            <Emoji>📓</Emoji> Log in food diary
+          </a>
+        )}
         {inShop && <span className="chip ok"><Emoji>🛒</Emoji> In shop · {planEntry.portions} portions</span>}
       </div>
 
