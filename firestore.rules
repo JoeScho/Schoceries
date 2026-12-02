@@ -17,6 +17,12 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
+
+      // The food diary (separate app, same project): days and settings belong to one person only.
+      // Household members can't read each other's diaries.
+      match /{collection}/{docId} {
+        allow read, write: if collection in ['days', 'diary'] && signedIn() && request.auth.uid == uid;
+      }
     }
 
     match /households/{householdId} {
