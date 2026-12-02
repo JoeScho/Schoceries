@@ -19,6 +19,7 @@ describe('RECIPE_ORDERS', () => {
       { value: 'alphabetical', label: 'Alphabetical' },
       { value: 'most-used', label: 'Most used' },
       { value: 'sustainability', label: 'Sustainability' },
+      { value: 'ra-friendly', label: 'RA-friendly' },
       { value: 'recent', label: 'Recently added' },
       { value: 'quickest', label: 'Quickest first' },
     ])
@@ -45,6 +46,15 @@ describe('orderRecipes', () => {
       recipe('4', 'Carbonara'),
     ]
     expect(titles(orderRecipes(rs, 'sustainability', ctx))).toEqual(['Carbonara', 'Leek soup', 'Thai curry', 'Greek salad'])
+  })
+
+  it('ra-friendly puts the most RA-friendly first, with unjudged recipes in the middle', () => {
+    const rs = [
+      recipe('1', 'Carbonara', { ingredients: ['150g pancetta', '300g spaghetti'] }),
+      recipe('2', 'Omelette', { ingredients: ['3 eggs'] }),
+      recipe('3', 'Salmon traybake', { ingredients: ['2 salmon fillets', '2 tbsp olive oil', '1 head broccoli'] }),
+    ]
+    expect(titles(orderRecipes(rs, 'ra-friendly', ctx))).toEqual(['Salmon traybake', 'Omelette', 'Carbonara'])
   })
 
   it('sustainability follows the month', () => {

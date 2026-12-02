@@ -6,6 +6,7 @@ import { RecipeImage } from '../components/RecipeImage'
 import { ScoreBar } from '../components/ScoreBar'
 import { SettingsButton } from '../components/SettingsButton'
 import { loadRecipeOrder, orderRecipes, RECIPE_ORDERS, saveRecipeOrder, type RecipeOrder } from '../lib/recipeOrder'
+import { raLabel, raScore } from '../lib/raScore'
 import { currentMonth, scoreLabel, scoreRecipe } from '../lib/seasons'
 import { formatMinutes } from '../lib/time'
 import type { Household, PlanEntry, Recipe } from '../types'
@@ -42,6 +43,18 @@ export function Recipes({
     () => (order === 'sustainability' && recipes ? new Map(recipes.map(r => [r.id, scoreRecipe(r.ingredients, month)])) : null),
     [recipes, order, month],
   )
+  const raScores = useMemo(
+    () => (order === 'ra-friendly' && recipes ? new Map(recipes.map(r => [r.id, raScore(r.ingredients)])) : null),
+    [recipes, order],
+  )
+  // The bar and label on each card follow whichever score the list is ordered by.
+  const cardScore = (id: string): { value: number; label: string } | null => {
+    const s = scores?.get(id)
+    if (s) return { value: s.score, label: scoreLabel(s) }
+    const ra = raScores?.get(id)
+    if (ra) return { value: ra.score / 10, label: raLabel(ra) }
+    return null
+  }
   const filtered = useMemo(() => {
     if (!recipes) return recipes
     const q = search.trim().toLowerCase()
@@ -49,8 +62,8 @@ export function Recipes({
       (label === ALL || r.labels.includes(label)) &&
       (!q || r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.toLowerCase().includes(q))),
     )
-    return orderRecipes(matches, order, { plan, month, scores: scores ?? undefined })
-  }, [recipes, search, label, order, plan, month, scores])
+    return orderRecipes(matches, order, { plan, month, scores: scores ?? undefined, raScores: raScores ?? undefined })
+  }, [recipes, search, label, order, plan, month, scores, raScores])
 
   return (
     <div className="screen">
@@ -103,15 +116,15 @@ export function Recipes({
               whileTap={{ scale: 0.96 }}
             >
               <RecipeImage className="thumb" src={r.image} seed={r.id} />
-              {scores?.has(r.id) && <ScoreBar score={scores.get(r.id)!} />}
+              {cardScore(r.id) && <ScoreBar {...cardScore(r.id)!} />}
               {inShop.has(r.id) && <span className="in-shop">In shop</span>}
               <div className="meta">
                 <div className="title">{r.title || 'Untitled recipe'}</div>
                 <div className="subtle" style={{ fontSize: 13, marginTop: 4 }}>
                   {r.ingredients.length} ingredients{r.totalTime ? ` · ${formatMinutes(r.totalTime)}` : ''}
                 </div>
-                {scores?.has(r.id) && (
-                  <div className="subtle" style={{ fontSize: 13, marginTop: 2 }}>{scoreLabel(scores.get(r.id)!)}</div>
+                {cardScore(r.id) && (
+                  <div className="subtle" style={{ fontSize: 13, marginTop: 2 }}>{cardScore(r.id)!.label}</div>
                 )}
                 {r.labels.length > 0 && (
                   <div className="card-labels">

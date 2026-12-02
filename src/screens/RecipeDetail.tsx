@@ -9,6 +9,7 @@ import { Tabs } from '../components/Tabs'
 import { CATEGORY_BY_ID, categorise } from '../lib/categories'
 import { parseIngredient } from '../lib/ingredients'
 import { isStaple } from '../lib/list'
+import { raLabel, raScore } from '../lib/raScore'
 import { classifyIngredient, currentMonth, scoreLabel, scoreRecipe, STATUS_LABEL } from '../lib/seasons'
 import { annotateSteps, shortIngredient, type AnnotatedStep } from '../lib/stepParts'
 import { formatMinutes } from '../lib/time'
@@ -43,6 +44,7 @@ export function RecipeDetail({
   const [menu, setMenu] = useState(false)
   const [month] = useState(currentMonth)
   const score = scoreRecipe(recipe.ingredients, month)
+  const ra = useMemo(() => raScore(recipe.ingredients), [recipe.ingredients])
   const annotated = useMemo(() => annotateSteps(recipe.ingredients, recipe.steps), [recipe.ingredients, recipe.steps])
   // In-season ingredients get their own heading; the rest keep their order below.
   const ingredientGroups = useMemo(() => {
@@ -143,8 +145,21 @@ export function RecipeDetail({
             {recipe.ingredients.length === 0 && <p className="subtle">No ingredients yet.</p>}
             {recipe.ingredients.length > 0 && (
               <li className="score-row">
-                <ScoreBar score={score} inline />
+                <ScoreBar value={score.score} label={scoreLabel(score)} inline />
                 <span className="subtle">{scoreLabel(score)}</span>
+              </li>
+            )}
+            {recipe.ingredients.length > 0 && (
+              <li className="score-row">
+                <ScoreBar value={ra.score / 10} label={raLabel(ra)} inline />
+                <span className="subtle">{raLabel(ra)}</span>
+                {ra.scored && (
+                  <span className="ra-why">
+                    {ra.helps.length > 0 && <>Helps: {ra.helps.join(', ')}. </>}
+                    {ra.hurts.length > 0 && <>Counts against: {ra.hurts.join(', ')}. </>}
+                    A rough guide based on Mediterranean-style eating. Nightshades aren't counted.
+                  </span>
+                )}
               </li>
             )}
             {ingredientGroups.map(group => (

@@ -1,14 +1,16 @@
 // The ways the Recipes screen can be ordered, and the choice remembered on this device.
 
 import type { PlanEntry, Recipe } from '../types'
+import { raScore, type RaScore } from './raScore'
 import { scoreRecipe, type RecipeScore } from './seasons'
 
-export type RecipeOrder = 'alphabetical' | 'most-used' | 'sustainability' | 'recent' | 'quickest'
+export type RecipeOrder = 'alphabetical' | 'most-used' | 'sustainability' | 'ra-friendly' | 'recent' | 'quickest'
 
 export const RECIPE_ORDERS: { value: RecipeOrder; label: string }[] = [
   { value: 'alphabetical', label: 'Alphabetical' },
   { value: 'most-used', label: 'Most used' },
   { value: 'sustainability', label: 'Sustainability' },
+  { value: 'ra-friendly', label: 'RA-friendly' },
   { value: 'recent', label: 'Recently added' },
   { value: 'quickest', label: 'Quickest first' },
 ]
@@ -25,7 +27,7 @@ function byRank(recipes: Recipe[], rank: (r: Recipe) => number): Recipe[] {
 export function orderRecipes(
   recipes: Recipe[],
   order: RecipeOrder,
-  ctx: { plan: PlanEntry[]; month: number; scores?: Map<string, RecipeScore> },
+  ctx: { plan: PlanEntry[]; month: number; scores?: Map<string, RecipeScore>; raScores?: Map<string, RaScore> },
 ): Recipe[] {
   switch (order) {
     case 'most-used': {
@@ -35,6 +37,9 @@ export function orderRecipes(
     }
     case 'sustainability':
       return byRank(recipes, r => (ctx.scores?.get(r.id) ?? scoreRecipe(r.ingredients, ctx.month)).score)
+    case 'ra-friendly':
+      // Recipes with nothing to judge sit in the middle, at 5.
+      return byRank(recipes, r => (ctx.raScores?.get(r.id) ?? raScore(r.ingredients)).score)
     case 'recent':
       // A recipe saved moments ago has no server timestamp yet. It is the newest, so it goes first.
       return byRank(recipes, r => r.createdAt?.toMillis() ?? Infinity)
