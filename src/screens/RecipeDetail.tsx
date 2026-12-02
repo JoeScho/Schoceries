@@ -157,7 +157,7 @@ export function RecipeDetail({
                   <span className="ra-why">
                     {ra.helps.length > 0 && <>Helps: {ra.helps.join(', ')}. </>}
                     {ra.hurts.length > 0 && <>Counts against: {ra.hurts.join(', ')}. </>}
-                    A rough guide based on Mediterranean-style eating. Nightshades aren't counted.
+                    A rough guide based on Mediterranean-style eating.
                   </span>
                 )}
               </li>
